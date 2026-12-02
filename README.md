@@ -38,6 +38,8 @@ On macOS or Linux, Homebrew is the easiest route:
 brew install netspeedy/tap/s3ctl
 ```
 
+> On recent Homebrew, new third-party taps require explicit trust. If installation is refused, run `brew trust netspeedy/tap` once, then install again.
+
 Or use the installer script. It installs into a bin directory you own and clears
 the macOS quarantine flag, which a manually downloaded binary would otherwise trip
 over because the releases aren't notarised yet:
