@@ -237,12 +237,8 @@ docker run --rm \
 ## Releases
 
 Each stable release ships Linux and macOS archives, Debian packages, signed
-checksums and a GHCR image, and updates the signed APT repository and the Homebrew
-formula. Merging a `feat:` or `fix:` change tags a release candidate such as
-`v1.2.3-rc.1`. Promote it with the Promote Release Candidate workflow when you're
-happy with it. Updates from Dependabot and the repository's own workflows don't
-wait for that; they go to stable by themselves. [docs/release.md](docs/release.md)
-has the details, including the website preview and dependency update notes.
+checksums and a GHCR image. Homebrew and the APT repository only get stable
+releases, never release candidates.
 
 ## Development
 
@@ -287,17 +283,9 @@ make website-capture
 
 `website-capture` saves desktop and phone screenshots in both themes to
 `website/.captures/`. If you add or remove a flag, update the CLI reference page
-too, or a Go test fails. [docs/release.md](docs/release.md) has more on how the
-published site gets its release details.
+too, or a Go test fails.
 
-Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) has the full
-repository conventions.
-
-The banner, both social cards and the site's icons come from
-`scripts/readme/build_readme_hero.py`. Change them there and run `make readme-hero`
-to rebuild them all; you'll need `uv` and Chrome or Chromium. GitHub has no API for
-social previews, so `assets/s3ctl-social-card.png` is uploaded by hand in the
-repository settings.
+Issues and pull requests are welcome.
 
 ## License
 
