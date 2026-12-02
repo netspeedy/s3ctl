@@ -6,11 +6,14 @@
 // when it doesn't. An archived line only knows itself when it's built, so it fetches the list from
 // the site root when it loads.
 import { icons } from "../lib/icons";
-import { docs, links, siteRoot } from "../lib/site";
+import { docs, links, release, siteRoot } from "../lib/site";
 
 const current = docs.versions.find((version) => version.version === docs.current)!;
+// Before the first release there's nothing to switch between or link to.
+const shown = release.tagged || docs.archived;
 ---
 
+{shown && (
 <ns-version-menu
   class="ns-version-menu"
   data-archived={docs.archived ? "" : undefined}
@@ -63,6 +66,7 @@ const current = docs.versions.find((version) => version.version === docs.current
     </a>
   </div>
 </ns-version-menu>
+)}
 
 <script>
   import { loadVersions, samePageIn } from "../lib/versions";
