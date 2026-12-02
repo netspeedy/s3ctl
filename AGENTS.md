@@ -21,9 +21,11 @@
   `website/src/content/docs/reference/cli.mdx`.
 - The mark, the README banner, the social cards and the site's icons all come
   from `scripts/readme/build_readme_hero.py` via `make readme-hero`. Change the
-  generator, not the generated files. If the headline's words change, measure
-  them again with `uv run scripts/readme/measure_headline.py` and update
-  `ADVANCE` in the generator.
+  generator, not the generated files. It needs `uv` and Chrome or Chromium. If
+  the headline's words change, measure them again with
+  `uv run scripts/readme/measure_headline.py` and update `ADVANCE` in the
+  generator. GitHub has no API for social previews, so the owner uploads
+  `assets/s3ctl-social-card.png` by hand in the repository settings.
 - Each sidebar group has its own colour and icon, and each header tab owns
   some of the groups and shows only those in its sidebar. Both are in
   `website/src/lib/sections.ts`, matched to the sidebar in
@@ -146,7 +148,8 @@
 - The Homebrew formula is `Formula/s3ctl.rb` in `netspeedy/homebrew-tap`,
   maintained by hand there. The Publish Homebrew Formula workflow only updates
   its version, urls and sha256s on each stable release, so dependency or
-  install changes are made in the tap.
+  install changes are made in the tap. Each stable release also updates the
+  signed APT repository.
 - Treat destructive storage operations as security-sensitive. Keep object
   removal guarded by explicit confirmation, allow unforced bucket deletes only
   after proving the bucket is empty, preserve dry-run behavior, and verify
@@ -188,13 +191,16 @@
 - `feat:`, `fix:`, `perf:`, `revert:`, `deps:`, `container:`, `build:`,
   `packaging:` and `release:` commits cut releases
   (`scripts/release/next-release.sh` decides); `docs:`, `ci:`, `chore:` and
-  `test:` don't. Every release-bearing push to `main` cuts a release candidate.
+  `test:` don't. Every release-bearing push to `main` cuts a release candidate,
+  tagged like `v1.2.3-rc.1`.
   Updates from Dependabot, Renovate and this repository's workflows are then
   promoted to stable on their own; a release-bearing change a person merged
   waits at the candidate until someone runs `Promote Release Candidate`
   (`scripts/release/automated-only.sh` decides). While that's waiting, every
   validated push to `main` tags the next candidate, docs-only pushes included.
-  That's expected. `docs/release.md` describes the release flow.
+  That's expected. `docs/release.md` describes the release flow, how the
+  published site gets its release details, and how dependency updates are
+  handled.
 - Keep changes focused by concern when practical: runtime logic, automation,
   docs, packaging, and website work should not be bundled casually.
 - PR descriptions should explain the operational reason for the change, the
