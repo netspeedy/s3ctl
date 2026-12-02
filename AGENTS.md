@@ -141,6 +141,10 @@
   (`docs/release.md` explains). If the binary, the packages, the lint or the
   image ever read a file under one of those paths, take it off the list in both
   workflows.
+- The Homebrew formula is `Formula/s3ctl.rb` in `netspeedy/homebrew-tap`,
+  maintained by hand there. The Publish Homebrew Formula workflow only updates
+  its version, urls and sha256s on each stable release, so dependency or
+  install changes are made in the tap.
 - Treat destructive storage operations as security-sensitive. Keep object
   removal guarded by explicit confirmation, allow unforced bucket deletes only
   after proving the bucket is empty, preserve dry-run behavior, and verify

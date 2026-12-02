@@ -21,7 +21,11 @@ sudo apt update && sudo apt install s3ctl`;
 <Tabs syncKey="install">
   <TabItem label="Homebrew">
     <Code lang="bash" code={"brew install netspeedy/tap/s3ctl"} />
-    <p class="ns-note">macOS and Linux. Upgrades arrive with <code>brew upgrade s3ctl</code>.</p>
+    <p class="ns-note">
+      macOS and Linux. On recent Homebrew, new third-party taps require explicit trust. If installation is
+      refused, run <code>brew trust netspeedy/tap</code> once, then install again. Upgrades arrive
+      with <code>brew upgrade s3ctl</code>.
+    </p>
   </TabItem>
   <TabItem label="Install script">
     <Code lang="bash" code={`curl -fsSL ${links.installScript} | bash`} />
