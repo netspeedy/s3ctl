@@ -13,8 +13,8 @@
   throwaway demo. It is the s3ctl documentation, built with Astro and
   Starlight; the pages are Markdown and MDX in `website/src/content/docs`.
 - User-facing documentation lives in the site, not in `docs/`. The files in
-  `docs/` other than `release.md` are pointers kept so old links still land
-  somewhere; don't add guides there.
+  `docs/` are pointers kept so old links still land somewhere; don't add guides
+  there.
 - When CLI behavior, flags, defaults, output or errors change, update the
   matching site pages in the same change. `TestCLIReferenceCoversEveryFlag` in
   `internal/cli` fails when a flag is added or removed without updating
@@ -40,11 +40,40 @@
   that way, so a change to a shared file can be copied to the other sites as
   it is.
 - The docs are versioned by release line. Only the latest line lives in
-  `website/src/content/docs`; never copy pages into per-version folders. When a
-  new minor ships, the release workflow rebuilds the outgoing line from git with
-  `SITE_ARCHIVE=vX.Y`, which serves it under `/s3ctl/vX.Y/`, and the Pages
-  workflow publishes it beside the latest. Keep page links root-relative
-  (`/s3ctl/...`): archived builds rewrite them into their own line.
+  `website/src/content/docs`; never copy pages into per-version folders. Keep
+  page links root-relative (`/s3ctl/...`): archived builds rewrite them into
+  their own line.
+- When the first release of a new line is published, Release Assets finds the
+  commit just before the line started (`scripts/release/docs-archive-commit.sh`),
+  builds the site from it with `SITE_ARCHIVE=vX.Y` and attaches the result to
+  the old line's last release as `s3ctl-docs-vX.Y.tar.gz`. v0.8 is the first
+  archived line; earlier lines can't build under their own path.
+- Deploy Pages Site runs on every push to `main`, when a release is published
+  and after each successful Release Assets run. It resolves the latest release
+  and the APT signing key and passes them to the build in `SITE_METADATA_FILE`
+  (also published as `website-metadata.json`), so the pages carry the real
+  version and key fingerprint; local and pull request builds fall back to the
+  newest local tag and leave the fingerprint out. It unpacks every docs archive
+  under `/s3ctl/vX.Y/` before `make website-check` and lists them in
+  `versions.json`, which archived lines read when they load, so their version
+  menus include lines released after them.
+- A docs archive that fails to build doesn't fail the release; the Release
+  Assets summary says so. To rebuild one by hand, build the commit the script
+  prints with the line set and upload it to the line's last release. Without
+  `SITE_METADATA_FILE` the pages leave out the APT fingerprint; the docs-archive
+  job in `.github/workflows/release-assets.yml` shows how it writes that file.
+  ```bash
+  git checkout "$(bash scripts/release/docs-archive-commit.sh v0.8.38 v0.9.0)"
+  SITE_ARCHIVE=v0.8 make website-build
+  SITE_ARCHIVE=v0.8 make website-check
+  tar -C website/dist -czf s3ctl-docs-v0.8.tar.gz .
+  gh release upload v0.8.38 s3ctl-docs-v0.8.tar.gz --clobber
+  ```
+- `astro build --force` starts every build from a fresh content cache (it logs
+  "data store cleared"). Astro doesn't notice edits to the Markdown plugins in
+  `website/src/lib`, so keep the flag.
+- Workflows set up Node 22 with `check-latest: true`, since a runner's cached
+  Node can be older than Astro's minimum (`engines` in `website/package.json`).
 - Keep the website out of `.github/`. Dependabot stopped being able to open npm
   pull requests for manifests under `.github/` in June 2026 (its create-PR call
   is rejected as "invalid or unauthorized changes"), which is why it lives at
@@ -98,7 +127,9 @@
   ```
 - Drive the site in headless Chrome: the theme controls, the header and its
   tabs, the version menu and an archived line. It builds its own latest and
-  archived copies under `website/.test/`, so it needs no release metadata:
+  archived copies under `website/.test/`, so it needs no release metadata. It
+  reads the site root, the tabs and the pages from the build, so it works on any
+  project's site:
   ```bash
   make website-test
   ```
@@ -108,9 +139,11 @@
   ```
 - Serve the site with live reload while editing pages with `make website-dev`.
   When Astro detects an agent it starts the server in the background and returns,
-  so stop it afterwards with `cd website && npx astro dev stop`.
-  `website/README.md` summarises the folder, its targets and how it's published;
-  keep it in step when any of those change.
+  so stop it afterwards with `cd website && npx astro dev stop`. Search only
+  works in a build, because Pagefind indexes the finished pages.
+  `website/README.md` covers the folder and its targets for contributors; keep
+  it in step when they change. How the site is published belongs here, not
+  there.
 
 ## Go Style & Quality Rules
 
@@ -138,18 +171,41 @@
   least-privilege and scoped to the jobs that need them.
 - Pull requests should validate code and packaging without gaining access to
   signing or publish credentials.
-- If workflow behavior changes, update the README and any operator-facing docs
-  in the same change when user-visible behavior changes.
+- If workflow behavior changes, update the matching notes in this file in the
+  same change, and the README or the site when users see the difference.
 - Build and Validate and Container Image skip jobs for changes confined to
-  `website/`, `docs/`, `assets/`, `LICENSE` and root Markdown
-  (`docs/release.md` explains). If the binary, the packages, the lint or the
-  image ever read a file under one of those paths, take it off the list in both
-  workflows.
+  `website/`, `docs/`, `assets/`, `LICENSE` and root Markdown: no lint and no
+  image build, and Quality runs only when the site changed, because the Go
+  tests read its CLI reference page. Both workflows still succeed, so
+  auto-merge and the release candidate flow treat the change as validated. On
+  `main` the change is measured from the last commit Build and Validate passed
+  on, not the previous push, so a cancelled run can't let code through
+  untested. Tags and manual dispatches run everything. If the binary, the
+  packages, the lint or the image ever read a file under one of those paths,
+  take it off the list in both workflows.
 - The Homebrew formula is `Formula/s3ctl.rb` in `netspeedy/homebrew-tap`,
   maintained by hand there. The Publish Homebrew Formula workflow only updates
   its version, urls and sha256s on each stable release, so dependency or
   install changes are made in the tap. Each stable release also updates the
   signed APT repository.
+- Dependabot checks daily. Go modules are titled `deps:` and Dockerfile images
+  `container:`, so they cut a release and reach stable without anyone promoting
+  them; the site's npm updates are `chore:`, so a site bump never ships a new
+  binary. The AWS SDK for Go v2 modules are grouped into one pull request so
+  shared `go.mod` and `go.sum` changes don't queue up as conflicting PRs.
+- Automation Auto Merge runs after each successful Build and Validate and daily
+  at 05:00 UTC. It merges only open, clean Dependabot and first-party automation
+  PRs whose current head passed validation, and the daily sweep also wants a
+  green Container Image run, since Build and Validate doesn't build the image.
+  Dependabot's PRs are squashed; the toolchain refresh is rebase-merged, so its
+  commit keeps the `netspeedybot` author that `automated-only.sh` recognises.
+- Refresh Build Tooling Pins opens its PR with `GITHUB_TOKEN`, so its
+  `pull_request` workflows don't start. It dispatches Build and Validate and a
+  validation-only Container Image build on its branch instead, and the daily
+  sweep merges it once both pass on the PR head. It's titled `build:` when it
+  moves the Go toolchain in `go.mod` or the build image in `Dockerfile`, so a
+  Go point release ships like any other dependency update, and `chore:` when
+  only the `golangci-lint` pin changed.
 - Treat destructive storage operations as security-sensitive. Keep object
   removal guarded by explicit confirmation, allow unforced bucket deletes only
   after proving the bucket is empty, preserve dry-run behavior, and verify
@@ -189,18 +245,18 @@
 - Prefer conventional commit subjects such as `feat:`, `fix:`, `docs:`, `ci:`,
   `deps:`, `chore:`, or `test:`.
 - `feat:`, `fix:`, `perf:`, `revert:`, `deps:`, `container:`, `build:`,
-  `packaging:` and `release:` commits cut releases
+  `packaging:` and `release:` commits cut releases, and so do breaking changes
   (`scripts/release/next-release.sh` decides); `docs:`, `ci:`, `chore:` and
-  `test:` don't. Every release-bearing push to `main` cuts a release candidate,
-  tagged like `v1.2.3-rc.1`.
-  Updates from Dependabot, Renovate and this repository's workflows are then
-  promoted to stable on their own; a release-bearing change a person merged
-  waits at the candidate until someone runs `Promote Release Candidate`
-  (`scripts/release/automated-only.sh` decides). While that's waiting, every
-  validated push to `main` tags the next candidate, docs-only pushes included.
-  That's expected. `docs/release.md` describes the release flow, how the
-  published site gets its release details, and how dependency updates are
-  handled.
+  `test:` don't. Every validated release-bearing push to `main` tags a release
+  candidate, like `v1.2.3-rc.1`, and waits for its archives, packages and image
+  to publish. If every release-bearing commit since the last stable tag came
+  from Dependabot, Renovate or this repository's workflows, Automated Release
+  Candidate then promotes the same commit to stable; otherwise the candidate
+  waits until someone runs `Promote Release Candidate`.
+  `scripts/release/automated-only.sh` decides by author email, because a squash
+  merge's author name comes from a profile anyone can edit. While a candidate
+  waits, every validated push to `main` tags the next one, docs-only pushes
+  included. That's expected.
 - Keep changes focused by concern when practical: runtime logic, automation,
   docs, packaging, and website work should not be bundled casually.
 - PR descriptions should explain the operational reason for the change, the
