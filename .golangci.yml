@@ -48,7 +48,9 @@ formatters:
     - goimports
   settings:
     gofumpt:
-      extra-rules: true
+      extra:
+        group-params: true
+        clothe-returns: true
       module-path: github.com/netspeedy/s3ctl
     goimports:
       local-prefixes:
