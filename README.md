@@ -28,8 +28,6 @@ people; `--output json` gives scripts a payload for successes and errors alike.
 
 **Quick links:** [Install](#install) · [Try it](#try-it) · [Docs](https://netspeedy.github.io/s3ctl/) · [CLI reference](https://netspeedy.github.io/s3ctl/reference/cli/) · [OVHcloud](https://netspeedy.github.io/s3ctl/ovhcloud/) · [Examples](examples) · [Releases](https://github.com/netspeedy/s3ctl/releases)
 
----
-
 ## Install
 
 On macOS or Linux, Homebrew is the easiest route:
@@ -38,7 +36,7 @@ On macOS or Linux, Homebrew is the easiest route:
 brew install netspeedy/tap/s3ctl
 ```
 
-> On recent Homebrew, new third-party taps require explicit trust. If installation is refused, run `brew trust netspeedy/tap` once, then install again.
+> Recent Homebrew won't install from a third-party tap you haven't trusted. If it refuses, run `brew trust netspeedy/tap` once and install again.
 
 Or use the installer script. It installs into a bin directory you own and clears
 the macOS quarantine flag, which a manually downloaded binary would otherwise trip
@@ -127,9 +125,9 @@ s3ctl --version
 ```
 
 Repeat `--bucket` to work on several buckets at once, or pass a CSV file with
-`--batch-file`. Settings resolve in this order: flags, then the JSON config, then
-the built-in defaults, so shared provider settings can live in the config while
-anything specific to one run stays on the command line.
+`--batch-file`. Flags win over the JSON config, and the config wins over the
+built-in defaults, so you can keep shared provider settings in the config and put
+anything specific to one run on the command line.
 The [docs](https://netspeedy.github.io/s3ctl/) cover batch files, JSON config, the
 IAM permissions s3ctl needs and the JSON output, and the
 [CLI reference](https://netspeedy.github.io/s3ctl/reference/cli/) lists every flag.
@@ -188,13 +186,13 @@ lists every flag, template and CSV field.
 OVHcloud calls buckets "containers", but s3ctl keeps calling them buckets because
 the credentials it hands back are S3-compatible.
 
-For each bucket the OVHcloud provider creates one Public Cloud user and one S3
-credential pair, creates the container in `--region`, and attaches the user to it
-with the matching container profile (`readWrite` by default). It then imports an
-OVHcloud S3 user policy scoped to that bucket, which also stops the user listing
-every bucket in the project. JSON output reports that policy as
-`scoped_access_policy_applied`. Bucket policy documents aren't used on OVHcloud,
-where access is controlled by container profiles and S3 user policies instead.
+For each bucket, s3ctl creates one Public Cloud user and one S3 credential pair,
+creates the container in `--region` and attaches the user to it with the matching
+container profile (`readWrite` by default). Then it imports an OVHcloud S3 user
+policy scoped to that bucket, which also stops the user listing every bucket in
+the project. JSON output reports that policy as `scoped_access_policy_applied`.
+s3ctl doesn't use bucket policies on OVHcloud; container profiles and S3 user
+policies control access there instead.
 
 It needs these settings:
 
@@ -238,14 +236,13 @@ docker run --rm \
 
 ## Releases
 
-Stable releases publish Linux and macOS archives, Debian packages, signed
-checksums, GHCR images, release-hub metadata and signed APT repository metadata.
-Release candidates use tags such as `v1.2.3-rc.1` while a version is being
-validated. Updates from Dependabot and this repository's own workflows go from
-candidate to stable on their own, while a change a person merged waits at the
-candidate until someone runs Promote Release Candidate.
-[docs/release.md](docs/release.md) has the release, website preview and
-dependency update notes.
+Each stable release ships Linux and macOS archives, Debian packages, signed
+checksums and a GHCR image, and updates the signed APT repository and the Homebrew
+formula. Merging a `feat:` or `fix:` change tags a release candidate such as
+`v1.2.3-rc.1`. Promote it with the Promote Release Candidate workflow when you're
+happy with it. Updates from Dependabot and the repository's own workflows don't
+wait for that; they go to stable by themselves. [docs/release.md](docs/release.md)
+has the details, including the website preview and dependency update notes.
 
 ## Development
 
@@ -256,7 +253,7 @@ make build
 ./dist/s3ctl --help
 ```
 
-These checks are the minimum before a change lands:
+Run these before you open a pull request:
 
 ```bash
 make lint-install
@@ -267,8 +264,8 @@ make test
 make build
 ```
 
-`gofmt` is the baseline formatter, and the pinned `golangci-lint` configuration
-adds `gofumpt`, `goimports`, `staticcheck`, `errcheck` and `revive`. To format and
+`gofmt` sets the baseline, and the pinned `golangci-lint` adds `gofumpt`,
+`goimports`, `staticcheck`, `errcheck` and `revive` on top. To format the code and
 build the release artifacts:
 
 ```bash
@@ -278,8 +275,8 @@ make build-release
 
 The docs site is Astro and Starlight, with its pages in `website/src/content/docs`.
 `make website-dev` serves it with live reload, and
-[website/README.md](website/README.md) explains the folder. Before a change lands,
-build it and validate the output, which checks every page, icon and internal link:
+[website/README.md](website/README.md) explains the folder. If you've changed the
+site, build it and check the output, which covers every page, icon and internal link:
 
 ```bash
 make website-install
@@ -289,24 +286,18 @@ make website-capture
 ```
 
 `website-capture` saves desktop and phone screenshots in both themes to
-`website/.captures/`. A Go test fails if a flag is added or removed without
-updating the CLI reference page, and [docs/release.md](docs/release.md) has more
-on how the published site gets its release details.
-
-The banner at the top of this page, the social cards and the site's icons are
-generated. Edit the copy, layout, timing or the mark itself in
-`scripts/readme/build_readme_hero.py` and run `make readme-hero`. That rebuilds
-`assets/s3ctl-readme-hero.svg`; the website's share card, favicon, Apple touch
-icon and `favicon.ico` in `website/public`; and `assets/s3ctl-social-card.png`,
-which is the image for GitHub's social preview and is uploaded by hand in the
-repository settings. It runs the script with `uv`, which installs the pinned
-fontTools it subsets the fonts with, and renders the cards and icons with headless
-Chrome or Chromium. The fonts come from assets.netspeedy.io, so the first run
-needs network access. If you change the headline's words, measure them again with
-`uv run scripts/readme/measure_headline.py`.
+`website/.captures/`. If you add or remove a flag, update the CLI reference page
+too, or a Go test fails. [docs/release.md](docs/release.md) has more on how the
+published site gets its release details.
 
 Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) has the full
 repository conventions.
+
+The banner, both social cards and the site's icons come from
+`scripts/readme/build_readme_hero.py`. Change them there and run `make readme-hero`
+to rebuild them all; you'll need `uv` and Chrome or Chromium. GitHub has no API for
+social previews, so `assets/s3ctl-social-card.png` is uploaded by hand in the
+repository settings.
 
 ## License
 
