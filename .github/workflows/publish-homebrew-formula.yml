@@ -105,7 +105,7 @@ jobs:
           linux_amd64="${{ steps.formula.outputs.linux_amd64 }}"
           linux_arm64="${{ steps.formula.outputs.linux_arm64 }}"
           linux_armv7="${{ steps.formula.outputs.linux_armv7 }}"
-          tap_repo="${{ github.repository_owner }}/homebrew-s3ctl"
+          tap_repo="${{ github.repository_owner }}/homebrew-tap"
 
           tmpdir="$(mktemp -d)"
           trap 'rm -rf "${tmpdir}"' EXIT
@@ -141,6 +141,13 @@ jobs:
           git config user.email "45371234+netspeedybot@users.noreply.github.com"
           git add Formula/s3ctl.rb
           git diff --cached --quiet && echo "No formula changes" && exit 0
-          git commit -m "chore: update formula for v${version}"
+          git commit -m "chore: update s3ctl formula for v${version}"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${tap_repo}.git"
-          git push
+          # Other tools publish to the same tap, but never to this formula's file, so a rebase is safe.
+          for attempt in $(seq 1 5); do
+            git push && exit 0
+            echo "Push rejected (attempt ${attempt}/5); rebasing onto the tap's latest commit..."
+            sleep $((attempt * 5))
+            git pull --rebase
+          done
+          exit 1

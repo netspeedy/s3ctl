@@ -13,7 +13,7 @@ Every stable release publishes:
 
 - archives for `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `darwin/amd64` and `darwin/arm64`
 - Debian packages for `amd64`, `arm64` and `armhf`, and a signed APT repository
-- a Homebrew formula in the [netspeedy/s3ctl tap](https://github.com/netspeedy/homebrew-s3ctl)
+- a Homebrew formula in [netspeedy/tap](https://github.com/netspeedy/homebrew-tap)
 - a multi-arch image on [GHCR](https://github.com/netspeedy/s3ctl/pkgs/container/s3ctl)
 - a `SHA256SUMS` file covering every archive and package, with a detached GPG signature
 
@@ -25,13 +25,12 @@ reaches the stable installer, the stable APT channel or the `:latest` image tag.
 The easiest route on macOS and Linux:
 
 ```bash
-brew tap netspeedy/s3ctl
-brew install s3ctl
+brew install netspeedy/tap/s3ctl
 ```
 
 :::note
-Recent Homebrew may refuse a new third-party tap until you trust it. If the install is refused,
-run `brew trust netspeedy/s3ctl` once, then `brew install s3ctl` again.
+On recent Homebrew, new third-party taps require explicit trust. If installation is refused, run
+`brew trust netspeedy/tap` once, then install again.
 :::
 
 ## Installer script
