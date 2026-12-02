@@ -383,8 +383,7 @@ done
   printf '```\n\n'
   printf 'Homebrew:\n\n'
   printf '```bash\n'
-  printf 'brew tap netspeedy/s3ctl\n'
-  printf 'brew install s3ctl\n'
+  printf 'brew install netspeedy/tap/s3ctl\n'
   printf '```\n\n'
   printf 'Container image:\n\n'
   printf '```bash\n'
@@ -393,7 +392,7 @@ done
   printf "Verify downloaded archives and packages with the attached \`SHA256SUMS\` file; the detached \`SHA256SUMS.asc\` signature is produced by the release key.\n\n"
 
   if [ "${release_channel}" = "prerelease" ]; then
-    printf "> This is a release candidate. It publishes tagged archives, Debian packages, checksums, and an \`:rc\` container image, but it does not move the Homebrew tap, stable APT channel, or \`:latest\` container tag.\n\n"
+    printf "> This is a release candidate. It publishes tagged archives, Debian packages, checksums, and an \`:rc\` container image, but it does not move the Homebrew formula, stable APT channel, or \`:latest\` container tag.\n\n"
   fi
 
   if [ -s "${tmpdir}/breaking.md" ]; then

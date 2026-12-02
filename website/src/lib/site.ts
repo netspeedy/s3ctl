@@ -17,7 +17,7 @@ export const links = {
   repo: "https://github.com/netspeedy/s3ctl",
   releases: "https://github.com/netspeedy/s3ctl/releases",
   issues: "https://github.com/netspeedy/s3ctl/issues",
-  homebrew: "https://github.com/netspeedy/homebrew-s3ctl",
+  homebrew: "https://github.com/netspeedy/homebrew-tap",
   container: "https://github.com/netspeedy/s3ctl/pkgs/container/s3ctl",
   examples: "https://github.com/netspeedy/s3ctl/tree/main/examples",
   siteUrl: "https://netspeedy.github.io/s3ctl/",
