@@ -199,6 +199,9 @@
   green Container Image run, since Build and Validate doesn't build the image.
   Dependabot's PRs are squashed; the toolchain refresh is rebase-merged, so its
   commit keeps the `netspeedybot` author that `automated-only.sh` recognises.
+  When GitHub refuses a merge, it reads the PR back: one still mergeable at the
+  validated head is retried once, one that now conflicts or whose head moved is
+  left for its next run, and anything else fails the run.
 - Refresh Build Tooling Pins opens its PR with `GITHUB_TOKEN`, so its
   `pull_request` workflows don't start. It dispatches Build and Validate and a
   validation-only Container Image build on its branch instead, and the daily
