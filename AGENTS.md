@@ -177,6 +177,14 @@
   least-privilege and scoped to the jobs that need them.
 - Pull requests should validate code and packaging without gaining access to
   signing or publish credentials.
+- Docker Hub refuses GitHub's runners often enough to break CI, so both
+  Container Image jobs start with the "Use the Docker Hub mirror" step, before
+  QEMU and Buildx. It points dockerd at `DOCKER_HUB_MIRROR` (mirror.gcr.io, in
+  the workflow's `env`) and logs out of Docker Hub, and setup-buildx takes its
+  `buildkitd-config` output so BuildKit uses the mirror for the base images.
+  Anything the mirror can't serve still comes from Docker Hub, and an empty
+  `DOCKER_HUB_MIRROR` turns the step off. Give any new job that pulls from
+  Docker Hub the same step, unchanged.
 - If workflow behavior changes, update the matching notes in this file in the
   same change, and the README or the site when users see the difference.
 - Build and Validate and Container Image skip jobs for changes confined to
