@@ -200,13 +200,6 @@
   Site and Release Assets pin by fingerprint and refuse to sign without. Each
   job that names it first checks for `RELEASE_ENV_PROBE`, which only the
   Environment holds.
-- Until 31 March 2027 Deploy Pages Site also signs `Release` and `InRelease`
-  with the old key, `7E6A3D7736C6E57316AC2920418B37C1CF4653F1`, from the
-  `APT_GPG_PRIVATE_KEY` repository secret, publishes both keys in the keyring
-  and checks that each signature verifies on its own, so machines that only
-  trust the old key keep updating. After that date, merge the
-  `ci/drop-old-apt-key` branch's pull request and delete the
-  `APT_GPG_PRIVATE_KEY` and `APT_GPG_KEY_ID` repository secrets.
 - Dependabot checks daily. Go modules are titled `deps:` and Dockerfile images
   `container:`, so they cut a release and reach stable without anyone promoting
   them; the site's npm updates are `chore:`, so a site bump never ships a new

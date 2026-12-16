@@ -127,14 +127,11 @@ jobs:
           printf '%s\n' "${versions}" > "${RUNNER_TEMP}/docs-versions.json"
           printf 'Archived docs published: %s\n' "$(jq -r 'map(.version) | join(", ") | if . == "" then "none" else . end' <<<"${versions}")" >> "${GITHUB_STEP_SUMMARY}"
 
-      # Until 31 March 2027 the old key signs too, so machines that only trust it keep updating.
       - name: Build signed APT repository
         id: apt
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
           APT_KEY_FINGERPRINT: 3766B38A6B0F6B7149D1DB5A5C3815B3C38A4FF1
-          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
-          APT_OLD_KEY_FINGERPRINT: 7E6A3D7736C6E57316AC2920418B37C1CF4653F1
         run: |
           mkdir -p site/apt
 
@@ -146,13 +143,13 @@ jobs:
             exit 0
           fi
 
-          if [ -z "${APT_SIGNING_KEY}" ] || [ -z "${APT_GPG_PRIVATE_KEY}" ]; then
-            echo "::error::APT_SIGNING_KEY and APT_GPG_PRIVATE_KEY must both be set while the repository is signed with both keys"
+          if [ -z "${APT_SIGNING_KEY}" ]; then
+            echo "::error::APT_SIGNING_KEY is empty, so the APT repository can't be signed"
             exit 1
           fi
 
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg gpgv xz-utils
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg xz-utils
 
           bash scripts/package/build-apt-repository.sh site/apt .release-assets stable main
 
@@ -160,43 +157,25 @@ jobs:
           mkdir -p "${GNUPGHOME}"
           chmod 700 "${GNUPGHOME}"
           printf '%s' "${APT_SIGNING_KEY}" | gpg --batch --import
-          printf '%s' "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
-          fingerprints=("${APT_KEY_FINGERPRINT}" "${APT_OLD_KEY_FINGERPRINT}")
-          signers=()
-          for fingerprint in "${fingerprints[@]}"; do
-            if ! gpg --batch --list-secret-keys "${fingerprint}" >/dev/null; then
-              echo "::error::The signing secrets don't hold the key ${fingerprint}"
-              exit 1
-            fi
-            signers+=(--local-user "${fingerprint}")
-          done
+          if ! gpg --batch --list-secret-keys "${APT_KEY_FINGERPRINT}" >/dev/null; then
+            echo "::error::APT_SIGNING_KEY isn't the key ${APT_KEY_FINGERPRINT}"
+            exit 1
+          fi
           pretty_fingerprint="$(printf '%s' "${APT_KEY_FINGERPRINT}" | sed 's/.\{4\}/& /g; s/ $//')"
 
-          gpg --batch --yes --export "${fingerprints[@]}" > site/apt/s3ctl-archive-keyring.gpg
-          gpg --batch --yes --armor --export "${fingerprints[@]}" > site/apt/s3ctl-archive-keyring.asc
+          gpg --batch --yes --export "${APT_KEY_FINGERPRINT}" > site/apt/s3ctl-archive-keyring.gpg
+          gpg --batch --yes --armor --export "${APT_KEY_FINGERPRINT}" > site/apt/s3ctl-archive-keyring.asc
           printf '%s\n' "${pretty_fingerprint}" > site/apt/s3ctl-archive-keyring.fingerprint.txt
 
           dist="site/apt/dists/stable"
-          gpg --batch --yes "${signers[@]}" \
+          gpg --batch --yes --local-user "${APT_KEY_FINGERPRINT}" \
             --armor --detach-sign \
             --output "${dist}/Release.gpg" \
             "${dist}/Release"
-          gpg --batch --yes "${signers[@]}" \
+          gpg --batch --yes --local-user "${APT_KEY_FINGERPRINT}" \
             --clearsign \
             --output "${dist}/InRelease" \
             "${dist}/Release"
-
-          # gpgv exits non-zero when any signature's key is missing, so look for each key's own VALIDSIG.
-          for fingerprint in "${fingerprints[@]}"; do
-            gpg --batch --yes --export "${fingerprint}" > "${RUNNER_TEMP}/one-key.gpg"
-            inrelease="$(gpgv --status-fd 1 --keyring "${RUNNER_TEMP}/one-key.gpg" "${dist}/InRelease" || true)"
-            detached="$(gpgv --status-fd 1 --keyring "${RUNNER_TEMP}/one-key.gpg" "${dist}/Release.gpg" "${dist}/Release" || true)"
-            if ! grep -q "^\[GNUPG:\] VALIDSIG ${fingerprint} " <<<"${inrelease}" ||
-              ! grep -q "^\[GNUPG:\] VALIDSIG ${fingerprint} " <<<"${detached}"; then
-              echo "::error::The repository's signatures don't verify with ${fingerprint} on its own"
-              exit 1
-            fi
-          done
 
           {
             echo "available=true"
