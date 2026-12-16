@@ -25,6 +25,10 @@ jobs:
   build:
     name: Build Pages Site
     runs-on: ubuntu-latest
+    # The release Environment holds the APT signing key, and only main and v* tags may use it.
+    environment:
+      name: release
+      deployment: false
     if: |
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion == 'success'
@@ -33,6 +37,16 @@ jobs:
       pages: write
 
     steps:
+      # Only the Environment holds RELEASE_ENV_PROBE, so an empty one means its secrets aren't arriving.
+      - name: Check the release Environment's secrets arrive
+        env:
+          RELEASE_ENV_PROBE: ${{ secrets.RELEASE_ENV_PROBE }}
+        run: |
+          if [ -z "${RELEASE_ENV_PROBE}" ]; then
+            echo "::error::RELEASE_ENV_PROBE is empty: this job gets no secrets from the release Environment"
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
@@ -113,16 +127,18 @@ jobs:
           printf '%s\n' "${versions}" > "${RUNNER_TEMP}/docs-versions.json"
           printf 'Archived docs published: %s\n' "$(jq -r 'map(.version) | join(", ") | if . == "" then "none" else . end' <<<"${versions}")" >> "${GITHUB_STEP_SUMMARY}"
 
+      # Until 31 March 2027 the old key signs too, so machines that only trust it keep updating.
       - name: Build signed APT repository
         id: apt
         env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_KEY_FINGERPRINT: 3766B38A6B0F6B7149D1DB5A5C3815B3C38A4FF1
           APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
-          APT_GPG_KEY_ID: ${{ secrets.APT_GPG_KEY_ID }}
-          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_OLD_KEY_FINGERPRINT: 7E6A3D7736C6E57316AC2920418B37C1CF4653F1
         run: |
           mkdir -p site/apt
 
-          if [ "${{ steps.latest.outputs.available }}" != "true" ]; then
+          if [ "${{ steps.latest.outputs.available }}" != "true" ] || ! compgen -G ".release-assets/*.deb" >/dev/null; then
             {
               echo "available=false"
               echo "fingerprint="
@@ -130,60 +146,57 @@ jobs:
             exit 0
           fi
 
-          if [ -z "${APT_GPG_PRIVATE_KEY}" ]; then
-            {
-              echo "available=false"
-              echo "fingerprint="
-            } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if ! compgen -G ".release-assets/*.deb" >/dev/null; then
-            {
-              echo "available=false"
-              echo "fingerprint="
-            } >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ -z "${APT_SIGNING_KEY}" ] || [ -z "${APT_GPG_PRIVATE_KEY}" ]; then
+            echo "::error::APT_SIGNING_KEY and APT_GPG_PRIVATE_KEY must both be set while the repository is signed with both keys"
+            exit 1
           fi
 
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg xz-utils
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg gpgv xz-utils
 
           bash scripts/package/build-apt-repository.sh site/apt .release-assets stable main
 
           export GNUPGHOME="${RUNNER_TEMP}/gnupg"
           mkdir -p "${GNUPGHOME}"
           chmod 700 "${GNUPGHOME}"
+          printf '%s' "${APT_SIGNING_KEY}" | gpg --batch --import
           printf '%s' "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
+          fingerprints=("${APT_KEY_FINGERPRINT}" "${APT_OLD_KEY_FINGERPRINT}")
+          signers=()
+          for fingerprint in "${fingerprints[@]}"; do
+            if ! gpg --batch --list-secret-keys "${fingerprint}" >/dev/null; then
+              echo "::error::The signing secrets don't hold the key ${fingerprint}"
+              exit 1
+            fi
+            signers+=(--local-user "${fingerprint}")
+          done
+          pretty_fingerprint="$(printf '%s' "${APT_KEY_FINGERPRINT}" | sed 's/.\{4\}/& /g; s/ $//')"
 
-          key_id="${APT_GPG_KEY_ID}"
-          if [ -z "${key_id}" ]; then
-            key_id="$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
-          fi
-
-          fingerprint="$(gpg --batch --with-colons --fingerprint "${key_id}" | awk -F: '$1 == "fpr" { print $10; exit }')"
-          pretty_fingerprint="$(printf '%s' "${fingerprint}" | sed 's/.\{4\}/& /g; s/ $//')"
-
-          passphrase_args=()
-          if [ -n "${APT_GPG_PASSPHRASE}" ]; then
-            passphrase_args=(--pinentry-mode loopback --passphrase "${APT_GPG_PASSPHRASE}")
-          fi
-
-          gpg --batch --yes --export "${key_id}" > site/apt/s3ctl-archive-keyring.gpg
-          gpg --batch --yes --armor --export "${key_id}" > site/apt/s3ctl-archive-keyring.asc
+          gpg --batch --yes --export "${fingerprints[@]}" > site/apt/s3ctl-archive-keyring.gpg
+          gpg --batch --yes --armor --export "${fingerprints[@]}" > site/apt/s3ctl-archive-keyring.asc
           printf '%s\n' "${pretty_fingerprint}" > site/apt/s3ctl-archive-keyring.fingerprint.txt
 
-          release_file="site/apt/dists/stable/Release"
-          gpg --batch --yes "${passphrase_args[@]}" \
-            --local-user "${key_id}" \
+          dist="site/apt/dists/stable"
+          gpg --batch --yes "${signers[@]}" \
             --armor --detach-sign \
-            --output "${release_file}.gpg" \
-            "${release_file}"
-          gpg --batch --yes "${passphrase_args[@]}" \
-            --local-user "${key_id}" \
+            --output "${dist}/Release.gpg" \
+            "${dist}/Release"
+          gpg --batch --yes "${signers[@]}" \
             --clearsign \
-            --output "site/apt/dists/stable/InRelease" \
-            "${release_file}"
+            --output "${dist}/InRelease" \
+            "${dist}/Release"
+
+          # gpgv exits non-zero when any signature's key is missing, so look for each key's own VALIDSIG.
+          for fingerprint in "${fingerprints[@]}"; do
+            gpg --batch --yes --export "${fingerprint}" > "${RUNNER_TEMP}/one-key.gpg"
+            inrelease="$(gpgv --status-fd 1 --keyring "${RUNNER_TEMP}/one-key.gpg" "${dist}/InRelease" || true)"
+            detached="$(gpgv --status-fd 1 --keyring "${RUNNER_TEMP}/one-key.gpg" "${dist}/Release.gpg" "${dist}/Release" || true)"
+            if ! grep -q "^\[GNUPG:\] VALIDSIG ${fingerprint} " <<<"${inrelease}" ||
+              ! grep -q "^\[GNUPG:\] VALIDSIG ${fingerprint} " <<<"${detached}"; then
+              echo "::error::The repository's signatures don't verify with ${fingerprint} on its own"
+              exit 1
+            fi
+          done
 
           {
             echo "available=true"
