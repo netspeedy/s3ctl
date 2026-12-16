@@ -78,19 +78,17 @@ sudo apt update && sudo apt install s3ctl`} />
 
 {release.aptFingerprint && <p>The repository is signed with <code>{release.aptFingerprint}</code>.</p>}
 
-### The new signing key
+### The signing key change
 
-The repository has a new signing key, `3766 B38A 6B0F 6B71 49D1 DB5A 5C38 15B3 C38A 4FF1`. Until
-31 March 2027 it's also signed with the old key, `7E6A 3D77 36C6 E573 16AC 2920 418B 37C1 CF46 53F1`,
-so a machine set up with the old keyring keeps updating. After that date `apt update` fails on any
-machine that still has only the old key. If you added the repository before the key changed,
-download the keyring again before then:
+On 31 March 2027 the repository stopped being signed with its old key,
+`7E6A 3D77 36C6 E573 16AC 2920 418B 37C1 CF46 53F1`. If `apt update` now says the repository isn't
+signed, the machine still has the old keyring. Download it again:
 
 <Code lang="bash" code={`curl -fsSL ${links.aptKey} \\
   | sudo tee /etc/apt/keyrings/s3ctl-archive-keyring.gpg >/dev/null`} />
 
-Releases made after the change sign `SHA256SUMS` with the new key. Earlier releases' `SHA256SUMS.asc`
-was signed with the old key, which stays in the published keyring until 31 March 2027.
+Releases made before the change have their `SHA256SUMS.asc` signed with the old key, which the
+published keyring no longer holds.
 
 ### A single Debian package
 
