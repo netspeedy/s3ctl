@@ -177,6 +177,14 @@
   least-privilege and scoped to the jobs that need them.
 - Pull requests should validate code and packaging without gaining access to
   signing or publish credentials.
+- Docker Hub refuses GitHub's runners often enough to break CI, so both
+  Container Image jobs start with the "Use the Docker Hub mirror" step, before
+  QEMU and Buildx. It points dockerd at `DOCKER_HUB_MIRROR` (mirror.gcr.io, in
+  the workflow's `env`) and logs out of Docker Hub, and setup-buildx takes its
+  `buildkitd-config` output so BuildKit uses the mirror for the base images.
+  Anything the mirror can't serve still comes from Docker Hub, and an empty
+  `DOCKER_HUB_MIRROR` turns the step off. Give any new job that pulls from
+  Docker Hub the same step, unchanged.
 - If workflow behavior changes, update the matching notes in this file in the
   same change, and the README or the site when users see the difference.
 - Build and Validate and Container Image skip jobs for changes confined to
@@ -194,6 +202,19 @@
   its version, urls and sha256s on each stable release, so dependency or
   install changes are made in the tap. Each stable release also updates the
   signed APT repository.
+- The `release` Environment holds the publishing secrets, and only `main` and
+  `v*` tags can use it: `RELEASE_AUTOMATION_TOKEN`, and `APT_SIGNING_KEY`,
+  the APT key `3766B38A6B0F6B7149D1DB5A5C3815B3C38A4FF1`, which Deploy Pages
+  Site and Release Assets pin by fingerprint and refuse to sign without. Each
+  job that names it first checks for `RELEASE_ENV_PROBE`, which only the
+  Environment holds.
+- Until 31 March 2027 Deploy Pages Site also signs `Release` and `InRelease`
+  with the old key, `7E6A3D7736C6E57316AC2920418B37C1CF4653F1`, from the
+  `APT_GPG_PRIVATE_KEY` repository secret, publishes both keys in the keyring
+  and checks that each signature verifies on its own, so machines that only
+  trust the old key keep updating. After that date, merge the
+  `ci/drop-old-apt-key` branch's pull request and delete the
+  `APT_GPG_PRIVATE_KEY` and `APT_GPG_KEY_ID` repository secrets.
 - Dependabot checks daily. Go modules are titled `deps:` and Dockerfile images
   `container:`, so they cut a release and reach stable without anyone promoting
   them; the site's npm updates are `chore:`, so a site bump never ships a new
