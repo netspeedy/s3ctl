@@ -161,10 +161,24 @@ jobs:
     needs:
       - binaries
     runs-on: ubuntu-latest
+    # The release Environment holds the APT signing key, and only main and v* tags may use it.
+    environment:
+      name: release
+      deployment: false
     permissions:
       contents: write
 
     steps:
+      # Only the Environment holds RELEASE_ENV_PROBE, so an empty one means its secrets aren't arriving.
+      - name: Check the release Environment's secrets arrive
+        env:
+          RELEASE_ENV_PROBE: ${{ secrets.RELEASE_ENV_PROBE }}
+        run: |
+          if [ -z "${RELEASE_ENV_PROBE}" ]; then
+            echo "::error::RELEASE_ENV_PROBE is empty: this job gets no secrets from the release Environment"
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
@@ -186,36 +200,28 @@ jobs:
       - name: Sign checksums
         id: sign
         env:
-          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
-          APT_GPG_KEY_ID: ${{ secrets.APT_GPG_KEY_ID }}
-          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_KEY_FINGERPRINT: 3766B38A6B0F6B7149D1DB5A5C3815B3C38A4FF1
         run: |
           set -euo pipefail
 
-          if [ -z "${APT_GPG_PRIVATE_KEY}" ]; then
-            echo "No signing key configured; skipping SHA256SUMS signature."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ -z "${APT_SIGNING_KEY}" ]; then
+            echo "::error::APT_SIGNING_KEY is empty, so SHA256SUMS can't be signed"
+            exit 1
           fi
 
           export GNUPGHOME="${RUNNER_TEMP}/gnupg"
           mkdir -p "${GNUPGHOME}"
           chmod 700 "${GNUPGHOME}"
-          printf '%s' "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
-
-          key_id="${APT_GPG_KEY_ID}"
-          if [ -z "${key_id}" ]; then
-            key_id="$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
-          fi
-
-          passphrase_args=()
-          if [ -n "${APT_GPG_PASSPHRASE}" ]; then
-            passphrase_args=(--pinentry-mode loopback --passphrase "${APT_GPG_PASSPHRASE}")
+          printf '%s' "${APT_SIGNING_KEY}" | gpg --batch --import
+          if ! gpg --batch --list-secret-keys "${APT_KEY_FINGERPRINT}" >/dev/null; then
+            echo "::error::APT_SIGNING_KEY isn't the key ${APT_KEY_FINGERPRINT}"
+            exit 1
           fi
 
           cd dist
-          gpg --batch --yes "${passphrase_args[@]}" \
-            --local-user "${key_id}" \
+          gpg --batch --yes \
+            --local-user "${APT_KEY_FINGERPRINT}" \
             --armor --detach-sign \
             --output "SHA256SUMS.asc" \
             "SHA256SUMS"
