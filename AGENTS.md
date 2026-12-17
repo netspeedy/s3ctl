@@ -171,7 +171,8 @@
 
 - Workflows that commit or tag do so as `netspeedybot`
   (`45371234+netspeedybot@users.noreply.github.com`), never as
-  `github-actions[bot]`. `automated-only.sh` trusts that email, so nobody
+  `github-actions[bot]`; only the squash of a PR `GITHUB_TOKEN` opened lands as
+  `github-actions[bot]`. `automated-only.sh` trusts both emails, so nobody
   commits or opens pull requests as netspeedybot by hand.
 - Treat workflow changes as security-sensitive. Keep GitHub Actions permissions
   least-privilege and scoped to the jobs that need them.
@@ -224,8 +225,8 @@
   at 05:00 UTC. It merges only open, clean Dependabot and first-party automation
   PRs whose current head passed validation, and the daily sweep also wants a
   green Container Image run, since Build and Validate doesn't build the image.
-  Dependabot's PRs are squashed; the toolchain refresh is rebase-merged, so its
-  commit keeps the `netspeedybot` author that `automated-only.sh` recognises.
+  Every PR is squashed, the toolchain refresh's included, which lands on `main`
+  as `github-actions[bot]`'s because `GITHUB_TOKEN` opens it.
   When GitHub refuses a merge, it reads the PR back: one still mergeable at the
   validated head is retried once, one that now conflicts or whose head moved is
   left for its next run, and anything else fails the run.
@@ -283,10 +284,20 @@
   from Dependabot, Renovate or this repository's workflows, Automated Release
   Candidate then promotes the same commit to stable; otherwise the candidate
   waits until someone runs `Promote Release Candidate`.
-  `scripts/release/automated-only.sh` decides by author email, because a squash
-  merge's author name comes from a profile anyone can edit. While a candidate
-  waits, every validated push to `main` tags the next one, docs-only pushes
-  included. That's expected.
+  `scripts/release/automated-only.sh` decides, and it counts a commit as a
+  bot's only when GitHub signed it as well as named it: the author email (not
+  the name, which comes from a profile anyone can edit) is one it lists,
+  GitHub's commits API reports the commit verified, and GitHub's `web-flow`
+  committed it, as on a squash merge. Anyone who can push can type a bot's
+  email into a commit, so the email alone proves nothing. The script asks
+  GitHub through `gh`, so its step needs `GH_TOKEN`, and a commit it gets no
+  answer about counts as a person's. It's byte-identical to the copies in the
+  other netspeedy release repositories; change them together. While a
+  candidate waits, every validated push to `main` tags the next one, docs-only
+  pushes included. That's expected.
+- Pull requests are squash-merged only. Merge commits and rebase merges are
+  off in the repository settings, because both keep each commit's own author,
+  which would let a commit naming Dependabot reach `main`.
 - Keep changes focused by concern when practical: runtime logic, automation,
   docs, packaging, and website work should not be bundled casually.
 - PR descriptions should explain the operational reason for the change, the
