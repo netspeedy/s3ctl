@@ -122,6 +122,8 @@ jobs:
       - name: Check whether the release is only automated updates
         id: authors
         if: steps.existing.outputs.release_required == 'true' && steps.release.outputs.release_required == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/automated-only.sh "${{ steps.release.outputs.previous_tag }}" "${RELEASE_SHA}" >> "${GITHUB_OUTPUT}"
 
       - name: Create and push prerelease tag
