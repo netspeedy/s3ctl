@@ -232,10 +232,12 @@
   runs `automated-only.sh --commit` on every commit the PR adds over `main`
   (`scripts/release/automated-pr.sh`); if any fails, the PR is skipped for a
   person to merge, and the log and summary name the commit and why.
-  If the check can't run (GitHub doesn't list or serve the commits, or gives no
-  verdict on one), the run fails and its last step opens the issue "The merge
-  sweep couldn't check bot PRs" (`scripts/release/automated-pr-issue.sh`), which
-  closes itself once every pull request it names has been checked or closed.
+  Anything else that needs a person (a check that can't run because GitHub
+  doesn't list or serve the commits or gives no verdict on one, a merge or
+  approval GitHub refuses, or a run that fails) goes in the issue "The merge
+  sweep needs attention", which the run's last step opens or adds to
+  (`scripts/release/automated-pr-issue.sh`) and which closes itself once every
+  pull request it names has merged, been closed or gone through a run cleanly.
   When GitHub refuses a merge, it reads the PR back: one still mergeable at the
   validated head is retried once, one that now conflicts or whose head moved is
   left for its next run, and anything else fails the run.
