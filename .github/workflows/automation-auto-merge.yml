@@ -42,6 +42,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
       - name: Identify candidate pull requests
         id: candidates
         env:
@@ -391,6 +397,13 @@ jobs:
               else
                 validation_detail=' Verified against a successful Build and Validate run for the current PR head revision.'
               fi
+            fi
+
+            # A squash makes a person's commit on the branch the bot's, so every commit must be a bot's.
+            if ! verdict="$(bash scripts/release/automated-pr.sh "${DEFAULT_BRANCH}" "${head_sha}")"; then
+              skipped=$((skipped + 1))
+              summary_row "${link}" skipped "Left for a person to review and merge: ${verdict}"
+              continue
             fi
 
             approval_detail=''

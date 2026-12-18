@@ -171,8 +171,9 @@
 
 - Workflows that commit or tag do so as `netspeedybot`
   (`45371234+netspeedybot@users.noreply.github.com`), never as
-  `github-actions[bot]`; only the squash of a PR `GITHUB_TOKEN` opened lands as
-  `github-actions[bot]`. `automated-only.sh` trusts both emails, so nobody
+  `github-actions[bot]`; only the toolchain refresh, which commits and opens its
+  PR with `GITHUB_TOKEN`, is `github-actions[bot]`'s, on its branch and in its
+  squash on `main`. `automated-only.sh` trusts both emails, so nobody
   commits or opens pull requests as netspeedybot by hand.
 - Treat workflow changes as security-sensitive. Keep GitHub Actions permissions
   least-privilege and scoped to the jobs that need them.
@@ -226,7 +227,11 @@
   PRs whose current head passed validation, and the daily sweep also wants a
   green Container Image run, since Build and Validate doesn't build the image.
   Every PR is squashed, the toolchain refresh's included, which lands on `main`
-  as `github-actions[bot]`'s because `GITHUB_TOKEN` opens it.
+  as `github-actions[bot]`'s because `GITHUB_TOKEN` opens it. A squash makes a
+  person's commit on a bot's branch the bot's, so before approving, the sweep
+  runs `automated-only.sh --commit` on every commit the PR adds over `main`
+  (`scripts/release/automated-pr.sh`); if any fails, the PR is skipped for a
+  person to merge, and the log and summary name the commit and why.
   When GitHub refuses a merge, it reads the PR back: one still mergeable at the
   validated head is retried once, one that now conflicts or whose head moved is
   left for its next run, and anything else fails the run.
@@ -236,7 +241,10 @@
   sweep merges it once both pass on the PR head. It's titled `build:` when it
   moves the Go toolchain in `go.mod` or the build image in `Dockerfile`, so a
   Go point release ships like any other dependency update, and `chore:` when
-  only the `golangci-lint` pin changed.
+  only the `golangci-lint` pin changed. `scripts/release/open-automation-pr.sh`
+  has GitHub make its commit (`github-commit.sh`) on a scratch branch and then
+  moves `automation/refresh-go-toolchain` to it, so the commit is signed and
+  passes the sweep's check.
 - Treat destructive storage operations as security-sensitive. Keep object
   removal guarded by explicit confirmation, allow unforced bucket deletes only
   after proving the bucket is empty, preserve dry-run behavior, and verify

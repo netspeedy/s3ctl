@@ -54,28 +54,23 @@ jobs:
             echo "type=build" >> "${GITHUB_OUTPUT}"
           fi
 
+      # GitHub makes the commit, so the merge sweep's check counts it as github-actions[bot]'s.
       - name: Create pull request
         id: pr
-        uses: peter-evans/create-pull-request@v8
-        with:
-          add-paths: |
-            Dockerfile
-            .golangci-lint-version
-            go.mod
-          branch: automation/refresh-go-toolchain
-          author: netspeedybot <45371234+netspeedybot@users.noreply.github.com>
-          committer: netspeedybot <45371234+netspeedybot@users.noreply.github.com>
-          commit-message: "${{ steps.kind.outputs.type }}: refresh build tooling pins"
-          title: "${{ steps.kind.outputs.type }}: refresh build tooling pins"
-          body: |
-            Refreshes the preferred Go toolchain version in `go.mod` to the
-            latest stable Go release published on `go.dev`, aligns the Docker
-            build image pin, and refreshes the pinned `golangci-lint` release
-            version.
-          delete-branch: true
-          labels: |
-            dependencies
-            go
+        env:
+          BRANCH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "${{ steps.kind.outputs.type }}: refresh build tooling pins"
+        run: |
+          cat >"${RUNNER_TEMP}/pull-request.md" <<'EOF'
+          Refreshes the preferred Go toolchain version in `go.mod` to the
+          latest stable Go release published on `go.dev`, aligns the Docker
+          build image pin, and refreshes the pinned `golangci-lint` release
+          version.
+          EOF
+          bash scripts/release/open-automation-pr.sh automation/refresh-go-toolchain "${TITLE}" \
+            "${RUNNER_TEMP}/pull-request.md" dependencies,go Dockerfile .golangci-lint-version go.mod
 
       # A pull request opened with GITHUB_TOKEN doesn't trigger pull_request workflows, so
       # Build and Validate and Container Image are dispatched on the branch instead. Without a
