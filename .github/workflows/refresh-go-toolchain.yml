@@ -38,8 +38,14 @@ jobs:
         run: make refresh-go-toolchain
 
       - name: Refresh golangci-lint version pin
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          latest="$(curl -fsSL https://api.github.com/repos/golangci/golangci-lint/releases/latest | jq -r '.tag_name')"
+          latest="$(gh api repos/golangci/golangci-lint/releases/latest --jq .tag_name)"
+          if [[ ! "${latest}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::GitHub gave '${latest}' as golangci-lint's latest release, so the pin is left as it is."
+            exit 1
+          fi
           printf '%s\n' "${latest}" > .golangci-lint-version
 
       # A new Go toolchain or build image changes the binary and the image, so the refresh is
