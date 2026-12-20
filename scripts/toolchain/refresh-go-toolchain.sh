@@ -15,7 +15,7 @@ fi
 
 requested_version="${requested_version#go}"
 
-if ! printf '%s\n' "${requested_version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"${requested_version}"; then
   printf 'invalid Go toolchain version: %s\n' "${requested_version}" >&2
   exit 1
 fi
