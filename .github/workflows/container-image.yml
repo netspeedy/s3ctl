@@ -209,8 +209,6 @@ jobs:
         run: |
           echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          version="$(git describe --tags --always --dirty 2>/dev/null || printf '%s' dev)"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Use the Docker Hub mirror
         id: docker-hub-mirror
@@ -284,7 +282,7 @@ jobs:
           tags: s3ctl:labels
           cache-from: type=gha
           build-args: |
-            VERSION=${{ steps.prep.outputs.version }}
+            VERSION=${{ env.RELEASE_REF }}
             VCS_REF=${{ steps.prep.outputs.source_sha }}
             BUILD_DATE=${{ steps.prep.outputs.build_date }}
 
@@ -313,7 +311,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
-            VERSION=${{ steps.prep.outputs.version }}
+            VERSION=${{ env.RELEASE_REF }}
             VCS_REF=${{ steps.prep.outputs.source_sha }}
             BUILD_DATE=${{ steps.prep.outputs.build_date }}
 
@@ -330,4 +328,7 @@ jobs:
       - name: Check the image's platforms and labels
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: bash .image-check/scripts/release/check-image.sh "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          SOURCE_SHA: ${{ steps.prep.outputs.source_sha }}
+        run: |
+          bash .image-check/scripts/release/check-image.sh --expect-version "${RELEASE_REF}" --expect-revision "${SOURCE_SHA}" \
+            --annotations "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
