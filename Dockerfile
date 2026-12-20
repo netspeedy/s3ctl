@@ -41,7 +41,9 @@ ARG BUILD_DATE=unknown
 
 LABEL org.opencontainers.image.title="s3ctl" \
       org.opencontainers.image.description="CLI for provisioning S3 buckets and bucket policies" \
-      org.opencontainers.image.url="https://github.com/netspeedy/s3ctl" \
+      org.opencontainers.image.vendor="Netspeedy" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.url="https://netspeedy.github.io/s3ctl/" \
       org.opencontainers.image.source="https://github.com/netspeedy/s3ctl" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${VCS_REF}" \
