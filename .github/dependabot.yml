@@ -70,6 +70,11 @@ updates:
           - "version-update:semver-minor"
           - "version-update:semver-patch"
     groups:
+      # These depend on each other, and their newest version is a major the site
+      # can't take yet, which keeps them out of the group below.
+      babel:
+        patterns:
+          - "@babel/*"
       website:
         patterns:
           - "*"
