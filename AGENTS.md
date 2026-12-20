@@ -243,6 +243,17 @@
   When GitHub refuses a merge, it reads the PR back: one still mergeable at the
   validated head is retried once, one that now conflicts or whose head moved is
   left for its next run, and anything else fails the run.
+- On its daily run and when dispatched, Automation Auto Merge then merges
+  `main` into each open Dependabot pull request that has fallen behind it
+  (`scripts/release/refresh-stale.sh` and `refresh-from-main.sh`,
+  byte-identical to cctx's and access's copies). Dependabot rebases only on a
+  conflict, so without this a pull request that failed against an older `main`
+  never runs its checks again. The merge goes through GitHub's merge API with
+  `AUTOMATION_AUTOMERGE_TOKEN`: GitHub signs it as netspeedybot's, so the
+  per-commit check accepts it, and its push starts Build and Validate and
+  Container Image on the branch. Its message carries `[dependabot skip]` so
+  Dependabot keeps managing the branch. The job waits for the merge job, so it
+  never moves a head that job is merging.
 - Refresh Build Tooling Pins opens its PR with `GITHUB_TOKEN`, so its
   `pull_request` workflows don't start. It dispatches Build and Validate and a
   validation-only Container Image build on its branch instead, and the daily
