@@ -224,7 +224,10 @@
 - The Homebrew formula is `Formula/s3ctl.rb` in `netspeedy/homebrew-tap`,
   maintained by hand there. The Publish Homebrew Formula workflow only updates
   its version, urls and sha256s on each stable release, so dependency or
-  install changes are made in the tap. Each stable release also updates the
+  install changes are made in the tap. It commits that change to the tap
+  through GitHub's `createCommitOnBranch` (`scripts/release/github-commit.sh`,
+  taken from the workflow's own commit), never `git push`, so GitHub signs it
+  as netspeedybot's. Each stable release also updates the
   signed APT repository.
 - The `release` Environment holds the publishing secrets, and only `main` and
   `v*` tags can use it: `RELEASE_AUTOMATION_TOKEN`, and `APT_SIGNING_KEY`,
