@@ -296,6 +296,15 @@
   removal guarded by explicit confirmation, allow unforced bucket deletes only
   after proving the bucket is empty, preserve dry-run behavior, and verify
   provider ownership assumptions before deleting credentials or users.
+- `--ovh-shared-user` (`internal/cli/ovh_shared.go`) reads and checks every
+  bucket and shared user with GETs before it writes anything, so a refused run
+  changes nothing and `--dry-run` is the same plan; keep that split. It only
+  ever adds buckets to a shared user's policy. New buckets get a keyless owner
+  of their own, because OVHcloud lets a bucket's owner past its own policy.
+- `internal/cli/main_test.go` replaces the real OVHcloud and S3 clients for
+  every test, so no test can reach the account a developer's default config
+  points at. A test that needs a client installs a fake, as
+  `ovh_shared_test.go`'s `fakeOVHProject` does.
 
 ## Testing Expectations
 
