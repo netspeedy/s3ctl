@@ -61,6 +61,10 @@ func parseFlags(args []string) (parseResult, error) {
 	if err != nil {
 		return parseResult{}, err
 	}
+	ovhSharedUsers, err := changedStringMap(fs, "ovh-shared-user", flags.OVHSharedUsers)
+	if err != nil {
+		return parseResult{}, err
+	}
 
 	return parseResult{
 		source: source{
@@ -98,6 +102,9 @@ func parseFlags(args []string) (parseResult, error) {
 			OVHRotateCredentials:     changedBool(fs, "ovh-rotate-credentials", flags.OVHRotateCredentials),
 			OVHRepairPolicies:        changedBool(fs, "ovh-repair-policies", flags.OVHRepairPolicies),
 			OVHTags:                  ovhTags,
+			OVHSharedUsers:           ovhSharedUsers,
+			NoncurrentVersionDays:    changedInt(fs, "noncurrent-version-expiration-days", flags.NoncurrentVersionDays),
+			AbortMultipartDays:       changedInt(fs, "abort-incomplete-multipart-days", flags.AbortMultipartDays),
 			DeleteBucket:             changedBool(fs, "delete", flags.DeleteBucket),
 			Force:                    changedBool(fs, "force", flags.Force),
 			Timeout:                  timeout,
@@ -186,6 +193,9 @@ func loadConfig(path string) (source, error) {
 		OVHRotateCredentials:     boolPtrIfSet(data, "ovh_rotate_credentials", cfg.OVHRotateCredentials),
 		OVHRepairPolicies:        boolPtrIfSet(data, "ovh_repair_policies", cfg.OVHRepairPolicies),
 		OVHTags:                  stringMapPtrIfField(data, "ovh_tags", cfg.OVHTags),
+		OVHSharedUsers:           stringMapPtrIfField(data, "ovh_shared_users", cfg.OVHSharedUsers),
+		NoncurrentVersionDays:    intPtrIfField(data, "noncurrent_version_expiration_days", cfg.NoncurrentVersionDays),
+		AbortMultipartDays:       intPtrIfField(data, "abort_incomplete_multipart_days", cfg.AbortMultipartDays),
 		DeleteBucket:             deleteBucket,
 		Force:                    boolPtrIfSet(data, "force", cfg.Force),
 		Timeout:                  timeout,
@@ -203,6 +213,8 @@ func mergeSources(sources ...source) settings {
 		CredentialPolicyTemplate: defaultCredentialPolicyTemplate,
 		OVHUserRole:              defaultOVHUserRole,
 		OVHStoragePolicyRole:     defaultOVHStoragePolicyRole,
+		NoncurrentVersionDays:    defaultNoncurrentVersionExpirationDays,
+		AbortMultipartDays:       defaultAbortIncompleteMultipartDays,
 		Output:                   defaultOutputFormat,
 		ParsedTimeout:            defaultProvisionTimeout,
 	}
@@ -317,6 +329,17 @@ func mergeSources(sources ...source) settings {
 		if src.OVHTags != nil {
 			cfg.OVHTags = cloneStringMap(*src.OVHTags)
 		}
+		if src.OVHSharedUsers != nil {
+			cfg.OVHSharedUsers = cloneStringMap(*src.OVHSharedUsers)
+		}
+		if src.NoncurrentVersionDays != nil {
+			cfg.NoncurrentVersionDays = *src.NoncurrentVersionDays
+			cfg.NoncurrentVersionDaysSet = true
+		}
+		if src.AbortMultipartDays != nil {
+			cfg.AbortMultipartDays = *src.AbortMultipartDays
+			cfg.AbortMultipartDaysSet = true
+		}
 		if src.DeleteBucket != nil {
 			cfg.DeleteBucket = *src.DeleteBucket
 		}
@@ -364,6 +387,9 @@ func validateSettings(cfg settings) error {
 		return errors.New("--ovh-tag and ovh_tags require --provider ovh")
 	}
 	if err := validateStringMap("OVH tag", cfg.OVHTags); err != nil {
+		return err
+	}
+	if err := validateOVHSharedUserSettings(cfg, provider); err != nil {
 		return err
 	}
 	if cfg.DeleteBucket && cfg.OVHRotateCredentials {
@@ -441,6 +467,14 @@ func stringMapPtrIfField(data []byte, field string, value map[string]string) *ma
 		return nil
 	}
 	valueCopy := cloneStringMap(value)
+	return &valueCopy
+}
+
+func intPtrIfField(data []byte, field string, value int) *int {
+	if !jsonFieldPresent(data, field) {
+		return nil
+	}
+	valueCopy := value
 	return &valueCopy
 }
 
@@ -528,6 +562,14 @@ func changedStringMap(fs *pflag.FlagSet, name string, values []string) (*map[str
 }
 
 func changedBool(fs *pflag.FlagSet, name string, value bool) *bool {
+	if fs.Changed(name) {
+		valueCopy := value
+		return &valueCopy
+	}
+	return nil
+}
+
+func changedInt(fs *pflag.FlagSet, name string, value int) *int {
 	if fs.Changed(name) {
 		valueCopy := value
 		return &valueCopy

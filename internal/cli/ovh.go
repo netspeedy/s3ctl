@@ -148,6 +148,7 @@ type ovhStorageContainerCreation struct {
 	Encryption *ovhStorageEncryptionObject `json:"encryption,omitempty"`
 	Tags       map[string]string           `json:"tags,omitempty"`
 	Versioning *ovhStorageVersioningObject `json:"versioning,omitempty"`
+	Lifecycle  *ovhLifecycleConfiguration  `json:"lifecycle,omitempty"`
 }
 
 type ovhStorageEncryptionObject struct {
@@ -159,8 +160,10 @@ type ovhStorageVersioningObject struct {
 }
 
 type ovhStorageContainer struct {
-	Name    string `json:"name"`
-	OwnerID int64  `json:"ownerId"`
+	Name       string                      `json:"name"`
+	OwnerID    int64                       `json:"ownerId"`
+	Encryption *ovhStorageEncryptionObject `json:"encryption,omitempty"`
+	Versioning *ovhStorageVersioningObject `json:"versioning,omitempty"`
 }
 
 type ovhAddContainerPolicy struct {
@@ -309,7 +312,7 @@ func provisionWithOVH(ctx context.Context, cfg settings, targets []provisionTarg
 		}
 		userID := strconv.FormatInt(user.ID, 10)
 
-		if err := createOVHContainer(ctx, client, cfg, target, user.ID); err != nil {
+		if err := createOVHContainer(ctx, client, cfg, target, user.ID, nil); err != nil {
 			return provisionResult{}, wrapCleanupError(err, cleanupOVHUser(ctx, client, cfg, user.ID))
 		}
 		resource.Created = true
@@ -723,22 +726,26 @@ func newOVHClient(cfg settings) (ovhAPI, error) {
 }
 
 func createOVHUser(ctx context.Context, client ovhAPI, cfg settings, target provisionTarget) (ovhUserDetail, error) {
+	return createOVHUserWithDescription(ctx, client, cfg, target.Bucket, fmt.Sprintf("bucket %q", target.Bucket))
+}
+
+func createOVHUserWithDescription(ctx context.Context, client ovhAPI, cfg settings, description, purpose string) (ovhUserDetail, error) {
 	body := ovhProjectUserCreation{
-		Description: target.Bucket,
+		Description: description,
 		Roles:       []string{cfg.OVHUserRole},
 	}
 
 	var user ovhUserDetail
 	path := ovhProjectPath(cfg, "user")
 	if err := client.PostWithContext(ctx, path, body, &user); err != nil {
-		return ovhUserDetail{}, fmt.Errorf("failed to create OVH Public Cloud user for bucket %q: %w", target.Bucket, annotateOVHServiceNotFound(cfg, err))
+		return ovhUserDetail{}, fmt.Errorf("failed to create OVH Public Cloud user for %s: %w", purpose, annotateOVHServiceNotFound(cfg, err))
 	}
 	if user.ID == 0 {
-		return ovhUserDetail{}, fmt.Errorf("OVH user create response did not include an id for bucket %q", target.Bucket)
+		return ovhUserDetail{}, fmt.Errorf("OVH user create response did not include an id for %s", purpose)
 	}
 	user, err := waitForOVHUserReady(ctx, client, cfg, user)
 	if err != nil {
-		return ovhUserDetail{}, fmt.Errorf("failed waiting for OVH Public Cloud user %d for bucket %q to become ready: %w", user.ID, target.Bucket, err)
+		return ovhUserDetail{}, fmt.Errorf("failed waiting for OVH Public Cloud user %d for %s to become ready: %w", user.ID, purpose, err)
 	}
 	return user, nil
 }
@@ -932,30 +939,39 @@ func ovhUserNameMatchesBucket(username, bucket string) bool {
 }
 
 func createOVHS3Credentials(ctx context.Context, client ovhAPI, cfg settings, userID int64, bucket string) (ovhS3CredentialsWithSecret, error) {
+	return createOVHS3CredentialsFor(ctx, client, cfg, userID, fmt.Sprintf("bucket %q", bucket))
+}
+
+func createOVHS3CredentialsFor(ctx context.Context, client ovhAPI, cfg settings, userID int64, purpose string) (ovhS3CredentialsWithSecret, error) {
 	var credentials ovhS3CredentialsWithSecret
 	path := ovhProjectPath(cfg, "user", strconv.FormatInt(userID, 10), "s3Credentials")
 	if err := client.PostWithContext(ctx, path, nil, &credentials); err != nil {
-		return ovhS3CredentialsWithSecret{}, fmt.Errorf("failed to create OVH S3 credentials for user %d and bucket %q: %w", userID, bucket, err)
+		return ovhS3CredentialsWithSecret{}, fmt.Errorf("failed to create OVH S3 credentials for user %d and %s: %w", userID, purpose, err)
 	}
 	if credentials.Access == "" || credentials.Secret == "" {
-		return ovhS3CredentialsWithSecret{}, fmt.Errorf("OVH S3 credential create response for user %d and bucket %q did not include access and secret", userID, bucket)
+		return ovhS3CredentialsWithSecret{}, fmt.Errorf("OVH S3 credential create response for user %d and %s did not include access and secret", userID, purpose)
 	}
 	return credentials, nil
 }
 
 func listOVHS3Credentials(ctx context.Context, client ovhAPI, cfg settings, userID int64, bucket string) ([]ovhS3Credentials, error) {
+	return listOVHS3CredentialsFor(ctx, client, cfg, userID, fmt.Sprintf("bucket %q", bucket))
+}
+
+func listOVHS3CredentialsFor(ctx context.Context, client ovhAPI, cfg settings, userID int64, purpose string) ([]ovhS3Credentials, error) {
 	var credentials []ovhS3Credentials
 	path := ovhProjectPath(cfg, "user", strconv.FormatInt(userID, 10), "s3Credentials")
 	if err := client.GetWithContext(ctx, path, &credentials); err != nil {
-		return nil, fmt.Errorf("failed to list OVH S3 credentials for user %d and bucket %q: %w", userID, bucket, err)
+		return nil, fmt.Errorf("failed to list OVH S3 credentials for user %d and %s: %w", userID, purpose, err)
 	}
 	return credentials, nil
 }
 
-func createOVHContainer(ctx context.Context, client ovhAPI, cfg settings, target provisionTarget, ownerID int64) error {
+func createOVHContainer(ctx context.Context, client ovhAPI, cfg settings, target provisionTarget, ownerID int64, lifecycle *ovhLifecycleConfiguration) error {
 	body := ovhStorageContainerCreation{
-		Name:    target.Bucket,
-		OwnerID: ownerID,
+		Name:      target.Bucket,
+		OwnerID:   ownerID,
+		Lifecycle: lifecycle,
 	}
 	if len(cfg.OVHTags) > 0 {
 		body.Tags = cloneStringMap(cfg.OVHTags)

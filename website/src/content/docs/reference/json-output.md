@@ -40,9 +40,11 @@ This is the dry run from the [quickstart](/s3ctl/quickstart/) with `--output jso
 | --- | --- |
 | `operation` | `provision`, `delete` or `repair`. |
 | `dry_run` | Whether this was a plan only. |
+| `changed` | With `--ovh-shared-user` only: whether the run changed anything, or would have on a dry run. |
 | `config_file` | The config file that was loaded, when there was one. |
 | `resource_count` | How many buckets the run covered. |
 | `resources` | One entry per bucket, below. |
+| `shared_users` | With `--ovh-shared-user` only: one entry per shared user, below. |
 
 Each entry in `resources` has `bucket_name`, `region`, `created`, `versioning_enabled` and
 `encryption_enabled`, plus these when they apply:
@@ -56,6 +58,11 @@ Each entry in `resources` has `bucket_name`, `region`, `created`, `versioning_en
 | `deleted`, `objects_deleted` | The bucket was deleted, and how many objects `--force` removed first. |
 | `credentials_rotated`, `credentials_deleted` | An OVHcloud rotation issued a new key, and how many old keys a rotation or delete removed. |
 | `warnings` | Something went wrong after the main work succeeded, such as an old key that couldn't be deleted. |
+| `owner_user_id`, `lifecycle`, `changes` | With `--ovh-shared-user`: the bucket's owner, its two lifecycle settings in days, and the changes made or planned. `changes` is left out when there are none. |
+
+Each entry in `shared_users` has `name`, `role`, `user_id`, `created` and `buckets`, the full list in
+its policy, plus `buckets_added`, `policy` (the policy document it has or will get), `changes`, and
+`access_key_id` and `secret_access_key` when a key was created or is planned.
 
 ## A failed run
 

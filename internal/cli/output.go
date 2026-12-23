@@ -80,6 +80,10 @@ func renderText(result provisionResult) string {
 		lines = append(lines, "Mode: dry-run")
 	}
 
+	if result.Changed != nil {
+		return strings.Join(append(lines, renderSharedUserText(result)...), "\n")
+	}
+
 	for _, resource := range result.Resources {
 		if result.Operation == operationRepair {
 			policyRepairLabel := "Scoped access policy repaired"
@@ -187,6 +191,65 @@ func renderText(result provisionResult) string {
 	}
 
 	return strings.Join(lines, "\n")
+}
+
+func renderSharedUserText(result provisionResult) []string {
+	changeLabel := "Change made"
+	noChanges := "Changes made: none"
+	if result.DryRun {
+		changeLabel = "Change planned"
+		noChanges = "Changes planned: none"
+	}
+	renderChanges := func(lines, changes []string) []string {
+		if len(changes) == 0 {
+			return append(lines, noChanges)
+		}
+		for _, change := range changes {
+			lines = append(lines, fmt.Sprintf("%s: %s", changeLabel, change))
+		}
+		return lines
+	}
+
+	lines := make([]string, 0)
+	for _, resource := range result.Resources {
+		lines = append(lines,
+			"",
+			fmt.Sprintf("Bucket: %s", resource.BucketName),
+			fmt.Sprintf("Endpoint: %s", resource.Endpoint),
+			fmt.Sprintf("Region: %s", resource.Region),
+		)
+		if resource.OwnerUserID != "" {
+			lines = append(lines, fmt.Sprintf("Owner user ID: %s", resource.OwnerUserID))
+		}
+		if resource.Lifecycle != nil {
+			lines = append(lines,
+				fmt.Sprintf("Noncurrent versions kept for: %s", countDays(int64(resource.Lifecycle.NoncurrentVersionExpirationDays))),
+				fmt.Sprintf("Incomplete multipart uploads kept for: %s", countDays(int64(resource.Lifecycle.AbortIncompleteMultipartDays))),
+			)
+		}
+		lines = renderChanges(lines, resource.Changes)
+		for _, warning := range resource.Warnings {
+			lines = append(lines, fmt.Sprintf("Warning: %s", warning))
+		}
+	}
+
+	for _, user := range result.SharedUsers {
+		lines = append(lines,
+			"",
+			fmt.Sprintf("Shared user: %s", user.Name),
+			fmt.Sprintf("Role: %s", user.Role),
+			fmt.Sprintf("User ID: %s", user.UserID),
+			fmt.Sprintf("Buckets in its policy: %d", len(user.Buckets)),
+		)
+		lines = renderChanges(lines, user.Changes)
+		if user.AccessKeyID != "" {
+			lines = append(lines,
+				fmt.Sprintf("Access key ID: %s", user.AccessKeyID),
+				fmt.Sprintf("Secret access key: %s", user.SecretAccessKey),
+			)
+		}
+	}
+	return lines
 }
 
 func yesNo(value bool) string {

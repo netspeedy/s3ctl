@@ -27,6 +27,9 @@
         "action": "publicCloudProject:apiovh:user/policy/create"
       },
       {
+        "action": "publicCloudProject:apiovh:user/policy/get"
+      },
+      {
         "action": "publicCloudProject:apiovh:user/s3Credentials/create"
       },
       {
@@ -46,6 +49,12 @@
       },
       {
         "action": "publicCloudProject:apiovh:region/storage/get"
+      },
+      {
+        "action": "publicCloudProject:apiovh:region/storage/lifecycle/edit"
+      },
+      {
+        "action": "publicCloudProject:apiovh:region/storage/lifecycle/get"
       },
       {
         "action": "publicCloudProject:apiovh:region/storage/policy/create"

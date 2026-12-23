@@ -96,7 +96,12 @@ func (m *mockOVHClient) PostWithContext(_ context.Context, path string, body, re
 	return nil
 }
 
-func (m *mockOVHClient) PutWithContext(context.Context, string, any, any) error {
+func (m *mockOVHClient) PutWithContext(_ context.Context, path string, body, _ any) error {
+	m.calls = append(m.calls, recordedOVHCall{
+		Method: "PUT",
+		Path:   path,
+		Body:   body,
+	})
 	return nil
 }
 

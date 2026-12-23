@@ -172,6 +172,7 @@ lists every flag, template and CSV field.
 | `--delete` | Delete buckets instead of creating them (`--force` for non-empty) |
 | `--ovh-rotate-credentials` | Rotate OVHcloud S3 keypairs (OVHcloud only) |
 | `--ovh-repair-policies` | Re-apply scoped OVHcloud user policies (OVHcloud only) |
+| `--ovh-shared-user NAME=ROLE` | Add every bucket to a shared `mirror-writer` or `list-only` user (OVHcloud only) |
 | `--dry-run` | Show the planned actions without making changes |
 | `--output text\|json` | Output format; defaults to `text` |
 | `--timeout` | Overall operation timeout; defaults to `10m` |
@@ -207,6 +208,56 @@ It needs these settings:
 The [OVHcloud docs](https://netspeedy.github.io/s3ctl/ovhcloud/) cover OAuth2 service
 account setup, the least-privilege IAM actions, storage policy roles, credential
 rotation, policy repair and bucket deletion.
+
+### Shared users
+
+When one key has to reach many buckets, such as a backup mirror's, name shared users
+instead. A `mirror-writer` can list, read and write objects in its buckets, and its
+policy denies deleting old versions and changing bucket settings; a `list-only` user
+can only list them. Every bucket in the run is versioned and gets two lifecycle rules, one that
+expires noncurrent versions and one that aborts unfinished multipart uploads, and each
+shared user's policy gains the run's buckets. With the users kept in `mirror.json`,
+adding a bucket to both is one command:
+
+```bash
+s3ctl --config mirror.json --bucket logs-archive --dry-run
+```
+
+```text
+S3 Provisioning Result
+======================
+Resources: 1
+Config file: mirror.json
+Mode: dry-run
+
+Bucket: logs-archive
+Endpoint: https://s3.uk.io.cloud.ovh.net
+Region: UK
+Owner user ID: (generated on apply)
+Noncurrent versions kept for: 30 days
+Incomplete multipart uploads kept for: 1 day
+Change planned: create user logs-archive to own the bucket, with no access key
+Change planned: create the bucket with versioning on
+Change planned: add lifecycle rule s3ctl-expire-noncurrent-versions: noncurrent versions expire after 30 days
+Change planned: add lifecycle rule s3ctl-abort-incomplete-multipart-uploads: incomplete multipart uploads abort after 1 day
+
+Shared user: backup-check
+Role: list-only
+User ID: 990003
+Buckets in its policy: 3
+Change planned: add 1 bucket to its policy: logs-archive
+
+Shared user: offsite-mirror
+Role: mirror-writer
+User ID: 990004
+Buckets in its policy: 3
+Change planned: add 1 bucket to its policy: logs-archive
+```
+
+Running it again changes nothing, and a bucket is never taken out of a policy. In this
+mode `--dry-run` reads the project to show exactly what would change, so it needs your
+OVHcloud credentials. [Shared users](https://netspeedy.github.io/s3ctl/ovhcloud/shared-users/)
+in the docs covers the config, the extra IAM actions and when s3ctl refuses a run.
 
 ## Container
 

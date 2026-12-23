@@ -19,6 +19,9 @@ For each bucket, s3ctl:
 It doesn't apply S3 bucket policy documents. On OVHcloud, access is controlled by container profiles
 and S3 user policies instead.
 
+When one key has to reach many buckets, such as a backup mirror's, use
+[shared users](/s3ctl/ovhcloud/shared-users/) instead of a user per bucket.
+
 ```bash
 s3ctl --provider ovh --bucket app-data --region UK \
   --ovh-service-name PUBLIC_CLOUD_PROJECT_ID --output json
@@ -51,6 +54,8 @@ regions such as `uk` and normalises them for the API calls.
 | `ovh_tags` | Tags for new containers, such as `{"environment": "prod", "owner": "platform"}`. On the command line, repeat `--ovh-tag environment=prod`. |
 | `ovh_rotate_credentials` | Rotates an existing bucket's key instead of creating a container. See [Credential rotation](/s3ctl/ovhcloud/credential-rotation/). |
 | `ovh_repair_policies` | Reapplies an existing bucket's profile and policy without new keys. See [Policy repair](/s3ctl/ovhcloud/policy-repair/). |
+| `ovh_shared_users` | Users that every bucket in the run is added to, such as `{"offsite-mirror": "mirror-writer"}`. See [Shared users](/s3ctl/ovhcloud/shared-users/). |
+| `noncurrent_version_expiration_days`, `abort_incomplete_multipart_days` | The lifecycle rules shared-user buckets get. Default to 30 and 1. |
 
 Use `replication` only for buckets that act as replication targets. It uses OVHcloud's native
 `admin` container profile plus an S3 user policy that keeps access scoped to the bucket, allows the

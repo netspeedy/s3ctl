@@ -97,6 +97,15 @@ publicCloudProject:apiovh:region/storage/get
 publicCloudProject:apiovh:region/storage/policy/create
 ```
 
+[Shared users](/s3ctl/ovhcloud/shared-users/) also need these, to read a user's policy and a
+bucket's lifecycle rules and to set the rules:
+
+```text
+publicCloudProject:apiovh:user/policy/get
+publicCloudProject:apiovh:region/storage/lifecycle/get
+publicCloudProject:apiovh:region/storage/lifecycle/edit
+```
+
 To create the policy through the API instead, start from
 [`examples/ovh/ovh-iam-policy.json`](https://github.com/netspeedy/s3ctl/blob/main/examples/ovh/ovh-iam-policy.json)
 and send it to `POST /iam/policy`. Get the service account's identity URN from

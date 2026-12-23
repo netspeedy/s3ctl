@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -26,6 +27,9 @@ const (
 	defaultOutputFormat             = "text"
 	defaultProvisionTimeout         = 10 * time.Minute
 	s3DeleteObjectsBatchSize        = 1000
+
+	defaultNoncurrentVersionExpirationDays = 30
+	defaultAbortIncompleteMultipartDays    = 1
 )
 
 type settings struct {
@@ -66,6 +70,11 @@ type settings struct {
 	OVHRotateCredentials     bool              `json:"ovh_rotate_credentials"`
 	OVHRepairPolicies        bool              `json:"ovh_repair_policies"`
 	OVHTags                  map[string]string `json:"ovh_tags"`
+	OVHSharedUsers           map[string]string `json:"ovh_shared_users"`
+	NoncurrentVersionDays    int               `json:"noncurrent_version_expiration_days"`
+	NoncurrentVersionDaysSet bool              `json:"-"`
+	AbortMultipartDays       int               `json:"abort_incomplete_multipart_days"`
+	AbortMultipartDaysSet    bool              `json:"-"`
 	DeleteBucket             bool              `json:"delete_bucket"`
 	Force                    bool              `json:"force"`
 	Timeout                  string            `json:"timeout"`
@@ -109,6 +118,9 @@ type source struct {
 	OVHRotateCredentials     *bool
 	OVHRepairPolicies        *bool
 	OVHTags                  *map[string]string
+	OVHSharedUsers           *map[string]string
+	NoncurrentVersionDays    *int
+	AbortMultipartDays       *int
 	DeleteBucket             *bool
 	Force                    *bool
 	Timeout                  *time.Duration
@@ -152,6 +164,9 @@ type cliFlags struct {
 	OVHRotateCredentials     bool
 	OVHRepairPolicies        bool
 	OVHTags                  []string
+	OVHSharedUsers           []string
+	NoncurrentVersionDays    int
+	AbortMultipartDays       int
 	DeleteBucket             bool
 	Force                    bool
 	Timeout                  string
@@ -180,11 +195,13 @@ type provisionTarget struct {
 }
 
 type provisionResult struct {
-	Operation     string           `json:"operation"`
-	DryRun        bool             `json:"dry_run"`
-	ConfigFile    string           `json:"config_file,omitempty"`
-	ResourceCount int              `json:"resource_count"`
-	Resources     []resourceResult `json:"resources"`
+	Operation     string             `json:"operation"`
+	DryRun        bool               `json:"dry_run"`
+	Changed       *bool              `json:"changed,omitempty"`
+	ConfigFile    string             `json:"config_file,omitempty"`
+	ResourceCount int                `json:"resource_count"`
+	Resources     []resourceResult   `json:"resources"`
+	SharedUsers   []sharedUserResult `json:"shared_users,omitempty"`
 }
 
 type commandErrorResult struct {
@@ -216,7 +233,28 @@ type resourceResult struct {
 	CredentialsDeleted  int                     `json:"credentials_deleted,omitempty"`
 	AccessPolicyApplied bool                    `json:"scoped_access_policy_applied,omitempty"`
 	ScopedCredentials   *scopedCredentialResult `json:"scoped_credentials,omitempty"`
+	OwnerUserID         string                  `json:"owner_user_id,omitempty"`
+	Lifecycle           *lifecycleResult        `json:"lifecycle,omitempty"`
+	Changes             []string                `json:"changes,omitempty"`
 	Warnings            []string                `json:"warnings,omitempty"`
+}
+
+type lifecycleResult struct {
+	NoncurrentVersionExpirationDays int `json:"noncurrent_version_expiration_days"`
+	AbortIncompleteMultipartDays    int `json:"abort_incomplete_multipart_days"`
+}
+
+type sharedUserResult struct {
+	Name            string          `json:"name"`
+	Role            string          `json:"role"`
+	UserID          string          `json:"user_id"`
+	Created         bool            `json:"created"`
+	Buckets         []string        `json:"buckets"`
+	BucketsAdded    []string        `json:"buckets_added,omitempty"`
+	Policy          json.RawMessage `json:"policy,omitempty"`
+	Changes         []string        `json:"changes,omitempty"`
+	AccessKeyID     string          `json:"access_key_id,omitempty"`
+	SecretAccessKey string          `json:"secret_access_key,omitempty"`
 }
 
 type bucketExistsError struct {

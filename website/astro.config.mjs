@@ -157,6 +157,7 @@ export default defineConfig({
           items: [
             { label: "Overview", slug: "ovhcloud" },
             "ovhcloud/oauth2-and-iam",
+            "ovhcloud/shared-users",
             "ovhcloud/credential-rotation",
             "ovhcloud/policy-repair",
             "ovhcloud/bucket-deletion",

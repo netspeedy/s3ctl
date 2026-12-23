@@ -39,6 +39,7 @@ Common workflows:
   %s --bucket app-data --create-scoped-credentials --output json
   %s --provider ovh --bucket app-data --region UK --ovh-service-name PROJECT_ID
   %s --provider ovh --bucket app-data --ovh-rotate-credentials --output json
+  %s --provider ovh --bucket app-data --ovh-shared-user mirror=mirror-writer --dry-run
   %s --bucket app-data --delete
   %s --bucket app-data --delete --force --timeout 30m
 
@@ -80,6 +81,11 @@ OVHcloud options:
       --ovh-repair-policies
       --ovh-tag KEY=VALUE
 
+OVHcloud shared users:
+      --ovh-shared-user NAME=ROLE
+      --noncurrent-version-expiration-days DAYS
+      --abort-incomplete-multipart-days DAYS
+
 Delete options:
       --delete                 Delete buckets instead of creating them.
       --force                  Empty non-empty buckets before delete.
@@ -88,7 +94,7 @@ More help:
   %s --bucket NAME --help      Show bucket workflow help.
   %s --help-full               Show every flag, template, and CSV field.
   %s --version                 Show version information.
-`, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName)
+`, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName)
 }
 
 func fullUsageText() string {
@@ -109,6 +115,7 @@ Examples:
   %s --provider ovh --bucket app-data --ovh-repair-policies --output json
   %s --provider ovh --bucket app-data --delete
   %s --provider ovh --bucket app-data --delete --force
+  %s --provider ovh --bucket app-data --ovh-shared-user mirror=mirror-writer --ovh-shared-user lister=list-only
   %s --bucket app-data --create-scoped-credentials --credential-policy-template bucket-readwrite
   %s --bucket app-data --bucket logs --create-scoped-credentials --dry-run --output json
   %s --batch-file ./examples/aws/s3ctl-batch.csv --create-scoped-credentials
@@ -116,7 +123,7 @@ Examples:
   %s --config ./examples/aws/s3ctl.json --dry-run --output json
 
 Flags:
-`, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName)
+`, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName, binaryName)
 	builder.WriteString(fs.FlagUsagesWrapped(100))
 
 	builder.WriteString(`
@@ -143,6 +150,13 @@ Built-in scoped credential policy templates:
 	}
 
 	builder.WriteString(`
+OVHcloud shared user roles:
+`)
+	for _, name := range sortedKeys(ovhSharedUserRoles) {
+		_, _ = fmt.Fprintf(&builder, "  %s\n      %s\n", name, ovhSharedUserRoles[name])
+	}
+
+	builder.WriteString(`
 Batch CSV columns:
   bucket
   iam_user_name
@@ -157,6 +171,8 @@ Notes:
   Scoped credential provisioning for the s3 provider uses the IAM API. By default this targets AWS IAM.
   Use --iam-endpoint when you need a different IAM-compatible endpoint.
   Use --provider ovh to create OVHcloud Public Cloud users, S3 credentials, and containers through the OVHcloud API.
+  With --ovh-shared-user, every bucket is versioned and given two lifecycle rules, each shared user's policy gains
+  the run's buckets and never loses one, and --dry-run reads the project to show exactly what would change.
   Standard AWS SDK credential and profile discovery is used when --profile or explicit access key values are not set.
   Standard go-ovh client discovery, including ovh.conf, is used when explicit OVH auth flags or config values are not set.
 `)
@@ -203,6 +219,9 @@ OVH bucket options:
       --ovh-rotate-credentials
       --ovh-repair-policies
       --ovh-tag KEY=VALUE
+      --ovh-shared-user NAME=ROLE
+      --noncurrent-version-expiration-days DAYS
+      --abort-incomplete-multipart-days DAYS
 
 Delete options:
       --delete                 Delete buckets instead of creating them.
@@ -235,6 +254,7 @@ func shouldShowBucketHelp(args []string) bool {
 		{name: "ovh-rotate-credentials"},
 		{name: "ovh-repair-policies"},
 		{name: "ovh-tag"},
+		{name: "ovh-shared-user"},
 	} {
 		if argHasFlag(args, flag.name, flag.shorthand) {
 			return true

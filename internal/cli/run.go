@@ -27,6 +27,9 @@ func provision(ctx context.Context, cfg settings) (provisionResult, error) {
 	}
 
 	if cfg.Provider == providerOVH {
+		if len(cfg.OVHSharedUsers) > 0 {
+			return reconcileOVHSharedUsers(ctx, cfg, targets, result)
+		}
 		return provisionWithOVH(ctx, cfg, targets, result)
 	}
 
