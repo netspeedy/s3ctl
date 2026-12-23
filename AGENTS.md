@@ -169,12 +169,14 @@
 
 ## Workflow & Security Rules
 
-- Workflows that commit or tag do so as `netspeedybot`
-  (`45371234+netspeedybot@users.noreply.github.com`), never as
-  `github-actions[bot]`; only the toolchain refresh, which commits and opens its
-  PR with `GITHUB_TOKEN`, is `github-actions[bot]`'s, on its branch and in its
-  squash on `main`. `automated-only.sh` trusts both emails, so nobody
-  commits or opens pull requests as netspeedybot by hand.
+- Workflows that commit or tag do so as `netspeedy[bot]`
+  (`372500979+netspeedy[bot]@users.noreply.github.com`), the netspeedy GitHub
+  App, with a token each job mints from the App's key in the step before it's
+  used; never as `github-actions[bot]`. Only the toolchain refresh, which
+  commits and opens its PR with `GITHUB_TOKEN`, is `github-actions[bot]`'s, on
+  its branch and in its squash on `main`. `automated-only.sh` trusts both, and
+  netspeedybot's, which older commits carry, so nobody uses the App's key by
+  hand.
 - Treat workflow changes as security-sensitive. Keep GitHub Actions permissions
   least-privilege and scoped to the jobs that need them.
 - Pull requests should validate code and packaging without gaining access to
@@ -227,14 +229,15 @@
   install changes are made in the tap. It commits that change to the tap
   through GitHub's `createCommitOnBranch` (`scripts/release/github-commit.sh`,
   taken from the workflow's own commit), never `git push`, so GitHub signs it
-  as netspeedybot's. Each stable release also updates the
+  as netspeedy[bot]'s. Each stable release also updates the
   signed APT repository.
 - The `release` Environment holds the publishing secrets, and only `main` and
-  `v*` tags can use it: `RELEASE_AUTOMATION_TOKEN`, and `APT_SIGNING_KEY`,
+  `v*` tags can use it: `NETSPEEDY_APP_PRIVATE_KEY`, and `APT_SIGNING_KEY`,
   the APT key `3766B38A6B0F6B7149D1DB5A5C3815B3C38A4FF1`, which Deploy Pages
   Site and Release Assets pin by fingerprint and refuse to sign without. Each
-  job that names it first checks for `RELEASE_ENV_PROBE`, which only the
-  Environment holds.
+  release job that names it first checks for `RELEASE_ENV_PROBE`, which only
+  the Environment holds; the merge sweep's jobs take it for the App's key and
+  stop at their mint step without it.
 - Until 31 March 2027 Deploy Pages Site also signs `Release` and `InRelease`
   with the old key, `7E6A3D7736C6E57316AC2920418B37C1CF4653F1`, from the
   `APT_GPG_PRIVATE_KEY` repository secret, publishes both keys in the keyring
@@ -274,7 +277,7 @@
   byte-identical to cctx's and access's copies). Dependabot rebases only on a
   conflict, so without this a pull request that failed against an older `main`
   never runs its checks again. The merge goes through GitHub's merge API with
-  `AUTOMATION_AUTOMERGE_TOKEN`: GitHub signs it as netspeedybot's, so the
+  the App's token: GitHub signs it as netspeedy[bot]'s, so the
   per-commit check accepts it, and its push starts Build and Validate and
   Container Image on the branch. Its message carries `[dependabot skip]` so
   Dependabot keeps managing the branch. The job waits for the merge job, so it
