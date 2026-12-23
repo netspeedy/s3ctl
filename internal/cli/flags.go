@@ -46,6 +46,9 @@ func newFlagSet(flags *cliFlags) *pflag.FlagSet {
 	fs.BoolVar(&flags.OVHRotateCredentials, "ovh-rotate-credentials", false, "Rotate existing OVHcloud S3 credentials for each bucket instead of creating containers")
 	fs.BoolVar(&flags.OVHRepairPolicies, "ovh-repair-policies", false, "Apply scoped OVHcloud S3 and container policies to existing bucket users without rotating credentials")
 	fs.StringArrayVar(&flags.OVHTags, "ovh-tag", nil, "Tag to apply to OVHcloud containers as key=value; may be specified more than once")
+	fs.StringArrayVar(&flags.OVHSharedUsers, "ovh-shared-user", nil, "OVHcloud user shared by every bucket in the run, as name=role (mirror-writer or list-only); may be specified more than once")
+	fs.IntVar(&flags.NoncurrentVersionDays, "noncurrent-version-expiration-days", defaultNoncurrentVersionExpirationDays, "Days a noncurrent object version is kept on buckets managed with --ovh-shared-user")
+	fs.IntVar(&flags.AbortMultipartDays, "abort-incomplete-multipart-days", defaultAbortIncompleteMultipartDays, "Days before an incomplete multipart upload is aborted on buckets managed with --ovh-shared-user")
 	fs.BoolVar(&flags.DeleteBucket, "delete", false, "Delete each bucket instead of creating buckets")
 	fs.BoolVar(&flags.Force, "force", false, "Allow delete operations to remove bucket contents before deleting buckets")
 	fs.StringVar(&flags.Timeout, "timeout", defaultProvisionTimeout.String(), "Overall operation timeout, for example 30s, 5m, or 1h")
@@ -69,37 +72,40 @@ func (value helpFlagValue) Type() string {
 
 func setHelpValueTypes(fs *pflag.FlagSet) {
 	valueTypes := map[string]string{
-		"access-key":                 "ID",
-		"batch-file":                 "PATH",
-		"bucket":                     "NAME",
-		"bucket-policy-file":         "PATH",
-		"bucket-policy-template":     "NAME",
-		"config":                     "PATH",
-		"credential-policy-template": "NAME",
-		"endpoint":                   "URL",
-		"iam-endpoint":               "URL",
-		"iam-path":                   "PATH",
-		"iam-user-name":              "NAME",
-		"iam-user-prefix":            "PREFIX",
-		"output":                     "FORMAT",
-		"ovh-access-token":           "TOKEN",
-		"ovh-api-endpoint":           "URL",
-		"ovh-application-key":        "KEY",
-		"ovh-application-secret":     "SECRET",
-		"ovh-client-id":              "ID",
-		"ovh-client-secret":          "SECRET",
-		"ovh-consumer-key":           "KEY",
-		"ovh-s3-endpoint":            "URL",
-		"ovh-service-name":           "PROJECT_ID",
-		"ovh-storage-policy-role":    "ROLE",
-		"ovh-tag":                    "KEY=VALUE",
-		"ovh-user-role":              "ROLE",
-		"profile":                    "NAME",
-		"provider":                   "NAME",
-		"region":                     "NAME",
-		"secret-key":                 "SECRET",
-		"session-token":              "TOKEN",
-		"timeout":                    "DURATION",
+		"abort-incomplete-multipart-days":    "DAYS",
+		"access-key":                         "ID",
+		"batch-file":                         "PATH",
+		"bucket":                             "NAME",
+		"bucket-policy-file":                 "PATH",
+		"bucket-policy-template":             "NAME",
+		"config":                             "PATH",
+		"credential-policy-template":         "NAME",
+		"endpoint":                           "URL",
+		"iam-endpoint":                       "URL",
+		"iam-path":                           "PATH",
+		"iam-user-name":                      "NAME",
+		"iam-user-prefix":                    "PREFIX",
+		"noncurrent-version-expiration-days": "DAYS",
+		"output":                             "FORMAT",
+		"ovh-access-token":                   "TOKEN",
+		"ovh-api-endpoint":                   "URL",
+		"ovh-application-key":                "KEY",
+		"ovh-application-secret":             "SECRET",
+		"ovh-client-id":                      "ID",
+		"ovh-client-secret":                  "SECRET",
+		"ovh-consumer-key":                   "KEY",
+		"ovh-s3-endpoint":                    "URL",
+		"ovh-service-name":                   "PROJECT_ID",
+		"ovh-storage-policy-role":            "ROLE",
+		"ovh-shared-user":                    "NAME=ROLE",
+		"ovh-tag":                            "KEY=VALUE",
+		"ovh-user-role":                      "ROLE",
+		"profile":                            "NAME",
+		"provider":                           "NAME",
+		"region":                             "NAME",
+		"secret-key":                         "SECRET",
+		"session-token":                      "TOKEN",
+		"timeout":                            "DURATION",
 	}
 	for name, valueType := range valueTypes {
 		flag := fs.Lookup(name)
@@ -107,7 +113,7 @@ func setHelpValueTypes(fs *pflag.FlagSet) {
 			continue
 		}
 		flag.Value = helpFlagValue{Value: flag.Value, valueType: valueType}
-		if name == "bucket" || name == "ovh-tag" {
+		if name == "bucket" || name == "ovh-tag" || name == "ovh-shared-user" {
 			flag.DefValue = ""
 		}
 	}
