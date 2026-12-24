@@ -23,7 +23,7 @@ const (
 )
 
 var ovhSharedUserRoles = map[string]string{
-	ovhSharedRoleMirrorWriter: "List, read and write objects and run multipart uploads in every named bucket; the policy denies deleting object versions and changing bucket settings",
+	ovhSharedRoleMirrorWriter: "List, read, write and delete objects and run multipart uploads in every named bucket, but not change bucket settings; on OVHcloud a key that may delete objects may also delete their versions",
 	ovhSharedRoleListOnly:     "List the objects in every named bucket and nothing else",
 }
 
@@ -47,10 +47,6 @@ var ovhListOnlyActions = []string{
 	"s3:GetBucketLocation",
 	"s3:ListBucket",
 }
-
-// OVHcloud's list of supported policy actions leaves s3:DeleteObjectVersion out; it's denied anyway
-// so that a delete naming a version can't purge history wherever the action is enforced.
-var ovhSharedUserExtraDeniedActions = []string{"s3:DeleteObjectVersion"}
 
 type ovhStorageContainerUpdate struct {
 	Versioning *ovhStorageVersioningObject `json:"versioning,omitempty"`
@@ -404,6 +400,17 @@ func applyOVHSharedBucketPlan(ctx context.Context, client ovhAPI, cfg settings, 
 			}
 			return err
 		}
+		deleted, err := deleteOVHNewOwnerKeys(ctx, client, cfg, plan.owner.ID, bucket)
+		if err != nil {
+			cleanupErrs := []error{cleanupOVHContainer(ctx, client, cfg, bucket)}
+			if createdOwner {
+				cleanupErrs = append(cleanupErrs, cleanupOVHUser(ctx, client, cfg, plan.owner.ID))
+			}
+			return wrapCleanupError(err, errors.Join(cleanupErrs...))
+		}
+		for _, access := range deleted {
+			plan.resource.Changes = append(plan.resource.Changes, ovhOwnerKeyDeletedChange(access))
+		}
 		return nil
 	}
 
@@ -484,7 +491,7 @@ func planOVHSharedUser(ctx context.Context, client ovhAPI, cfg settings, name, r
 
 	if user == nil {
 		desired := sortedUniqueStrings(buckets)
-		policy, err := buildOVHSharedUserPolicy(role, desired)
+		policy, err := buildCheckedOVHSharedUserPolicy(role, desired, purpose)
 		if err != nil {
 			return ovhSharedUserPlan{}, err
 		}
@@ -527,7 +534,7 @@ func planOVHSharedUser(ctx context.Context, client ovhAPI, cfg settings, name, r
 
 	desired := sortedUniqueStrings(append(append([]string{}, current.buckets...), buckets...))
 	added := missingStrings(sortedUniqueStrings(buckets), current.buckets)
-	policy, err := buildOVHSharedUserPolicy(role, desired)
+	policy, err := buildCheckedOVHSharedUserPolicy(role, desired, purpose)
 	if err != nil {
 		return ovhSharedUserPlan{}, err
 	}
@@ -615,6 +622,17 @@ func createOVHSharedUserKeys(ctx context.Context, client ovhAPI, cfg settings, p
 	return nil
 }
 
+func buildCheckedOVHSharedUserPolicy(role string, buckets []string, purpose string) (string, error) {
+	policy, err := buildOVHSharedUserPolicy(role, buckets)
+	if err != nil {
+		return "", err
+	}
+	if err := checkOVHUserPolicyActions(policy, purpose); err != nil {
+		return "", err
+	}
+	return policy, nil
+}
+
 func buildOVHSharedUserPolicy(role string, buckets []string) (string, error) {
 	if len(buckets) == 0 {
 		return "", errors.New("a shared user policy needs at least one bucket")
@@ -634,7 +652,7 @@ func buildOVHSharedUserPolicy(role string, buckets []string) (string, error) {
 		return "", fmt.Errorf("unsupported OVH shared user role %q", role)
 	}
 
-	denied := append(deniedOVHUserS3Actions(allowed), ovhSharedUserExtraDeniedActions...)
+	denied := deniedOVHUserS3Actions(allowed)
 	document := ovhUserS3PolicyDocument{Statement: []ovhUserS3PolicyStatement{
 		{
 			Sid:      "DenyListAllMyBuckets",

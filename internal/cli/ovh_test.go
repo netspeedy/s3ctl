@@ -365,6 +365,7 @@ func TestProvisionWithOVHCreatesUserCredentialsContainerAndPolicy(t *testing.T) 
 	wantPaths := []string{
 		"POST /cloud/project/project123/user",
 		"POST /cloud/project/project123/region/GRA/storage",
+		"GET /cloud/project/project123/user/1234/s3Credentials",
 		"POST /cloud/project/project123/region/GRA/storage/app-data/policy/1234",
 		"POST /cloud/project/project123/user/1234/policy",
 		"POST /cloud/project/project123/user/1234/s3Credentials",
@@ -401,16 +402,16 @@ func TestProvisionWithOVHCreatesUserCredentialsContainerAndPolicy(t *testing.T) 
 		t.Fatalf("expected enabled OVH encryption, got %#v", containerBody.Encryption)
 	}
 
-	policyBody, ok := client.calls[2].Body.(ovhAddContainerPolicy)
+	policyBody, ok := client.calls[3].Body.(ovhAddContainerPolicy)
 	if !ok {
-		t.Fatalf("unexpected policy body type: %#v", client.calls[2].Body)
+		t.Fatalf("unexpected policy body type: %#v", client.calls[3].Body)
 	}
 	if policyBody.RoleName != defaultOVHStoragePolicyRole {
 		t.Fatalf("unexpected OVH policy body: %#v", policyBody)
 	}
-	userPolicyBody, ok := client.calls[3].Body.(ovhUserS3PolicyUpdate)
+	userPolicyBody, ok := client.calls[4].Body.(ovhUserS3PolicyUpdate)
 	if !ok {
-		t.Fatalf("unexpected user policy body type: %#v", client.calls[3].Body)
+		t.Fatalf("unexpected user policy body type: %#v", client.calls[4].Body)
 	}
 	assertOVHUserS3PolicyScopedToBucket(t, userPolicyBody.Policy, "app-data", nil)
 }
@@ -1136,6 +1137,7 @@ func TestProvisionWithOVHUppercasesAPIRegionButKeepsLowercaseEndpoint(t *testing
 	wantPaths := []string{
 		"POST /cloud/project/project123/user",
 		"POST /cloud/project/project123/region/UK/storage",
+		"GET /cloud/project/project123/user/1234/s3Credentials",
 		"POST /cloud/project/project123/region/UK/storage/app-data/policy/1234",
 		"POST /cloud/project/project123/user/1234/policy",
 		"POST /cloud/project/project123/user/1234/s3Credentials",
@@ -1201,6 +1203,7 @@ func TestProvisionWithOVHWaitsForUserReadyBeforeCredentials(t *testing.T) {
 		"POST /cloud/project/project123/user",
 		"GET /cloud/project/project123/user/1234",
 		"POST /cloud/project/project123/region/GRA/storage",
+		"GET /cloud/project/project123/user/1234/s3Credentials",
 		"POST /cloud/project/project123/region/GRA/storage/app-data/policy/1234",
 		"POST /cloud/project/project123/user/1234/policy",
 		"POST /cloud/project/project123/user/1234/s3Credentials",

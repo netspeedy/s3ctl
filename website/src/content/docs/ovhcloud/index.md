@@ -12,7 +12,8 @@ S3-compatible.
 For each bucket, s3ctl:
 
 1. creates one Public Cloud user and one S3 credential pair
-2. creates the container in `--region`
+2. creates the container in `--region`, and deletes the access key OVHcloud makes for the user
+   when it does, so the only key is the one s3ctl hands back
 3. attaches the user to the container with an OVHcloud container profile, `readWrite` by default
 4. imports an S3 user policy scoped to that bucket
 

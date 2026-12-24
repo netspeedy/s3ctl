@@ -212,9 +212,9 @@ rotation, policy repair and bucket deletion.
 ### Shared users
 
 When one key has to reach many buckets, such as a backup mirror's, name shared users
-instead. A `mirror-writer` can list, read and write objects in its buckets, and its
-policy denies deleting old versions and changing bucket settings; a `list-only` user
-can only list them. Every bucket in the run is versioned and gets two lifecycle rules, one that
+instead. A `mirror-writer` can list, read, write and delete objects in its buckets but
+can't change their settings; on OVHcloud that includes deleting old versions, so versioning
+doesn't protect you from a leaked writer key. A `list-only` user can only list them. Every bucket in the run is versioned and gets two lifecycle rules, one that
 expires noncurrent versions and one that aborts unfinished multipart uploads, and each
 shared user's policy gains the run's buckets. With the users kept in `mirror.json`,
 adding a bucket to both is one command:
