@@ -14,16 +14,11 @@ func provision(ctx context.Context, cfg settings) (provisionResult, error) {
 	}
 
 	result := provisionResult{
-		Operation:     operationProvision,
+		Operation:     operationFromSettings(cfg),
 		DryRun:        cfg.DryRun,
 		ConfigFile:    cfg.ConfigPath,
 		ResourceCount: len(targets),
 		Resources:     make([]resourceResult, 0, len(targets)),
-	}
-	if cfg.DeleteBucket {
-		result.Operation = operationDelete
-	} else if cfg.OVHRepairPolicies {
-		result.Operation = operationRepair
 	}
 
 	if cfg.Provider == providerOVH {

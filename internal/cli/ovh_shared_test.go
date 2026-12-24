@@ -22,6 +22,7 @@ const fakeOVHService = "project"
 type fakeOVHContainer struct {
 	OwnerID    int64
 	Versioning string
+	ObjectLock *ovhStorageLockConfiguration
 	Lifecycle  []json.RawMessage
 	Created    map[string]any
 }
@@ -194,6 +195,9 @@ func (p *fakeOVHProject) GetWithContext(_ context.Context, path string, response
 		if container.Versioning != "" {
 			body["versioning"] = map[string]string{"status": container.Versioning}
 		}
+		if container.ObjectLock != nil {
+			body["objectLock"] = container.ObjectLock
+		}
 		roundTripJSON(p.t, body, response)
 	case kind == "storage" && len(parts) == 2 && parts[1] == "lifecycle":
 		container, ok := p.containers[parts[0]]
@@ -259,6 +263,7 @@ func (p *fakeOVHProject) PostWithContext(_ context.Context, path string, body, r
 		if typed.Lifecycle != nil {
 			container.Lifecycle = typed.Lifecycle.Rules
 		}
+		container.ObjectLock = typed.ObjectLock
 		p.containers[name] = container
 		p.addKey(typed.OwnerID)
 		roundTripJSON(p.t, map[string]any{"name": name, "ownerId": typed.OwnerID}, response)
@@ -277,12 +282,26 @@ func (p *fakeOVHProject) PutWithContext(_ context.Context, path string, body, _ 
 		if !ok {
 			return fakeOVHNotFound(path)
 		}
-		var update map[string]map[string]string
+		var update map[string]json.RawMessage
 		roundTripJSON(p.t, body, &update)
-		if len(update) != 1 || update["versioning"] == nil {
-			p.t.Fatalf("expected a versioning-only container update, got %v", update)
+		if len(update) != 1 {
+			p.t.Fatalf("expected a container update of one setting, got %v", update)
 		}
-		container.Versioning = update["versioning"]["status"]
+		switch {
+		case update["versioning"] != nil:
+			var versioning ovhStorageVersioningObject
+			roundTripJSON(p.t, update["versioning"], &versioning)
+			container.Versioning = versioning.Status
+		case update["objectLock"] != nil:
+			if !ovhObjectLockOn(container.ObjectLock) {
+				return &ovhapi.APIError{Code: http.StatusConflict, Message: "object lock must be enabled at bucket creation"}
+			}
+			var lock ovhStorageLockConfiguration
+			roundTripJSON(p.t, update["objectLock"], &lock)
+			container.ObjectLock = &lock
+		default:
+			p.t.Fatalf("unexpected container update %v", update)
+		}
 	case kind == "storage" && len(parts) == 2 && parts[1] == "lifecycle":
 		container, ok := p.containers[parts[0]]
 		if !ok {

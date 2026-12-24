@@ -38,9 +38,9 @@ This is the dry run from the [quickstart](/s3ctl/quickstart/) with `--output jso
 
 | Field | Meaning |
 | --- | --- |
-| `operation` | `provision`, `delete` or `repair`. |
+| `operation` | `provision`, `delete`, `repair` or `retention`. |
 | `dry_run` | Whether this was a plan only. |
-| `changed` | With `--ovh-shared-user` only: whether the run changed anything, or would have on a dry run. |
+| `changed` | With `--ovh-shared-user` or `--ovh-default-retention` only: whether the run changed anything, or would have on a dry run. |
 | `config_file` | The config file that was loaded, when there was one. |
 | `resource_count` | How many buckets the run covered. |
 | `resources` | One entry per bucket, below. |
@@ -61,6 +61,7 @@ Each entry in `resources` has `bucket_name`, `region`, `created`, `versioning_en
 | `warnings` | Something went wrong after the main work succeeded, such as an old key that couldn't be deleted. |
 | `owner_user_id` | The bucket's OVHcloud owner, with `--ovh-shared-user` and on an OVHcloud delete. |
 | `lifecycle` | With `--ovh-shared-user`: the bucket's two lifecycle settings in days. |
+| `object_lock_enabled`, `default_retention` | The OVHcloud bucket has, or is created with, Object Lock, and its default retention as `mode` and `days`, which `--ovh-default-retention` sets. `default_retention` is left out when there's none. |
 | `changes` | The changes made or planned with `--ovh-shared-user`, and on an OVHcloud create, the access key OVHcloud made for the new owner that s3ctl deleted. Left out when there are none. |
 
 Each entry in `shared_users` has `name`, `role`, `user_id`, `created` and `buckets`, the full list in
