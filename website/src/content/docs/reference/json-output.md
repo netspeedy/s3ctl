@@ -56,9 +56,12 @@ Each entry in `resources` has `bucket_name`, `region`, `created`, `versioning_en
 | `bucket_policy_applied`, `bucket_policy_source` | An S3 bucket policy document was applied, and the template name or file path it came from. |
 | `scoped_access_policy_applied` | OVHcloud's container profile and scoped S3 user policy were applied. |
 | `deleted`, `objects_deleted` | The bucket was deleted, and how many objects `--force` removed first. |
+| `objects_to_delete`, `credentials_to_delete` | An OVHcloud delete dry run: how many object versions the bucket holds, by OVHcloud's count, which leaves out delete markers, and how many access keys its owner has. |
 | `credentials_rotated`, `credentials_deleted` | An OVHcloud rotation issued a new key, and how many old keys a rotation or delete removed. |
 | `warnings` | Something went wrong after the main work succeeded, such as an old key that couldn't be deleted. |
-| `owner_user_id`, `lifecycle`, `changes` | With `--ovh-shared-user`: the bucket's owner, its two lifecycle settings in days, and the changes made or planned. `changes` is left out when there are none. |
+| `owner_user_id` | The bucket's OVHcloud owner, with `--ovh-shared-user` and on an OVHcloud delete. |
+| `lifecycle` | With `--ovh-shared-user`: the bucket's two lifecycle settings in days. |
+| `changes` | The changes made or planned with `--ovh-shared-user`, and on an OVHcloud create, the access key OVHcloud made for the new owner that s3ctl deleted. Left out when there are none. |
 
 Each entry in `shared_users` has `name`, `role`, `user_id`, `created` and `buckets`, the full list in
 its policy, plus `buckets_added`, `policy` (the policy document it has or will get), `changes`, and

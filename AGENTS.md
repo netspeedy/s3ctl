@@ -301,6 +301,17 @@
   changes nothing and `--dry-run` is the same plan; keep that split. It only
   ever adds buckets to a shared user's policy. New buckets get a keyless owner
   of their own, because OVHcloud lets a bucket's owner past its own policy.
+- OVHcloud makes an access key for a new bucket's owner as it creates the
+  bucket, so both OVH create paths delete every key on that owner straight
+  afterwards (`deleteOVHNewOwnerKeys`). Only call it for an owner the run just
+  created or found keyless; existing buckets' owners and keys are left alone.
+- OVHcloud answers 400 to a user policy that names an action outside its
+  schema, so every policy s3ctl imports is checked against
+  `ovhUserPolicyActions` (`internal/cli/ovh_policy_actions.go`) before the
+  first write. `s3:DeleteObjectVersion` isn't in it, and on OVHcloud a key
+  allowed `s3:DeleteObject` can delete versions whatever the policy denies, so
+  don't add a deny for it. `TestEveryOVHUserPolicyUsesOnlyActionsOVHAccepts`
+  fails when a policy gains an action OVHcloud refuses.
 - `internal/cli/main_test.go` replaces the real OVHcloud and S3 clients for
   every test, so no test can reach the account a developer's default config
   points at. A test that needs a client installs a fake, as

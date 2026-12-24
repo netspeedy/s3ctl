@@ -12,13 +12,17 @@ A shared user has one of two roles:
 
 | Role | What it can do in its buckets |
 | --- | --- |
-| `mirror-writer` | List, read and write objects, abort and list multipart uploads, and delete objects. Versioning is on, so a delete leaves the old version behind. |
+| `mirror-writer` | List, read, write and delete objects, and abort and list multipart uploads. A delete leaves the old version behind, but the key can also delete a version by naming it. |
 | `list-only` | List objects and find the bucket's location. It can't read or write anything. |
 
-Everything else is denied explicitly, on every bucket: deleting object versions, changing
-versioning, lifecycle rules, object lock, retention or ACLs, creating or deleting buckets, and
-listing every bucket in the project. `--dry-run --output json` prints the exact policy each user
-would get, under `policy`.
+Everything else is denied explicitly, on every bucket: changing versioning, lifecycle rules,
+object lock, retention or ACLs, creating or deleting buckets, and listing every bucket in the
+project. `--dry-run --output json` prints the exact policy each user would get, under `policy`.
+
+On OVHcloud a key that may delete objects may also delete their versions: its user policies have
+no separate permission for that. So versioning keeps whatever the mirror deletes, including what it
+deletes after a source bucket is emptied by mistake, for as long as noncurrent versions are kept.
+It doesn't protect against a leaked `mirror-writer` key.
 
 ## Set the users up
 
@@ -153,8 +157,9 @@ noncurrent for `--noncurrent-version-expiration-days` (30 by default), and
 `s3ctl-abort-incomplete-multipart-uploads` aborts an unfinished multipart upload after
 `--abort-incomplete-multipart-days` (1 by default). Lifecycle rules with other IDs are kept as they
 are. A new bucket is owned by a user of its own with no access key, because OVHcloud gives a
-bucket's owner full control whatever its policy says. An existing bucket keeps its owner and the
-owner's keys.
+bucket's owner full control whatever its policy says. OVHcloud makes a key for the owner as it
+creates the bucket, so s3ctl deletes it straight away and lists it among the changes. An existing
+bucket keeps its owner and the owner's keys.
 
 Then each shared user's policy gains the run's buckets. A bucket is never taken out of a policy, so
 naming one bucket doesn't shrink a user to that bucket. A user that already exists keeps its keys;
@@ -190,7 +195,3 @@ Besides the actions in [OAuth2 and IAM setup](/s3ctl/ovhcloud/oauth2-and-iam/#gr
 the service account needs `publicCloudProject:apiovh:user/policy/get`,
 `publicCloudProject:apiovh:region/storage/lifecycle/get` and
 `publicCloudProject:apiovh:region/storage/lifecycle/edit`.
-
-OVHcloud's list of the actions its user policies support doesn't include `s3:DeleteObjectVersion`.
-s3ctl denies it anyway. Before you rely on a writer key to leave old versions alone, check that a
-delete naming a version ID is refused with it.

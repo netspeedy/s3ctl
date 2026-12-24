@@ -10,6 +10,12 @@ s3ctl --provider ovh --bucket app-data --delete --dry-run
 s3ctl --provider ovh --bucket app-data --delete
 ```
 
+The dry run reads the bucket, its owner and the owner's keys and changes nothing, so it needs your
+OVHcloud credentials. It shows whether the bucket has versioning and encryption on, which user owns
+it, how many object versions it holds and how many access keys would go. The object count is
+OVHcloud's, which leaves out delete markers, so emptying a versioned bucket can remove more than it
+shows.
+
 ## What happens
 
 s3ctl looks up the container's owner and creates a temporary S3 credential for that Public Cloud

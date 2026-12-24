@@ -115,6 +115,19 @@ func renderText(result provisionResult) string {
 				fmt.Sprintf("Region: %s", resource.Region),
 				fmt.Sprintf("%s: %s", bucketDeleteLabel, yesNo(resource.Deleted)),
 			)
+			if resource.OwnerUserID != "" {
+				lines = append(lines,
+					fmt.Sprintf("Versioning enabled: %s", yesNo(resource.VersioningEnabled)),
+					fmt.Sprintf("Encryption enabled: %s", yesNo(resource.EncryptionEnabled)),
+					fmt.Sprintf("Owner user ID: %s", resource.OwnerUserID),
+				)
+			}
+			if resource.ObjectsToDelete != nil {
+				lines = append(lines, fmt.Sprintf("Object versions to delete: %d, not counting delete markers", *resource.ObjectsToDelete))
+			}
+			if resource.CredentialsToDelete != nil {
+				lines = append(lines, fmt.Sprintf("Access keys to delete: %d", *resource.CredentialsToDelete))
+			}
 			if !result.DryRun {
 				lines = append(lines, fmt.Sprintf("Objects deleted: %d", resource.ObjectsDeleted))
 				if resource.CredentialsDeleted > 0 {
@@ -173,6 +186,10 @@ func renderText(result provisionResult) string {
 			if resource.ScopedCredentials.UserID != "" {
 				lines = append(lines, fmt.Sprintf("User ID: %s", resource.ScopedCredentials.UserID))
 			}
+		}
+
+		for _, change := range resource.Changes {
+			lines = append(lines, fmt.Sprintf("Change made: %s", change))
 		}
 
 		if resource.CredentialsRotated {

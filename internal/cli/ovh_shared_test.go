@@ -229,6 +229,9 @@ func (p *fakeOVHProject) PostWithContext(_ context.Context, path string, body, r
 		if !json.Valid([]byte(update.Policy)) {
 			p.t.Fatalf("imported policy isn't JSON: %s", update.Policy)
 		}
+		if err := checkOVHUserPolicyActions(update.Policy, user.Description); err != nil {
+			return &ovhapi.APIError{Code: http.StatusBadRequest, Message: err.Error()}
+		}
 		p.policies[user.ID] = update.Policy
 	case kind == "user" && len(parts) == 2 && parts[1] == "s3Credentials":
 		user, err := p.userByPath(parts[0])
@@ -257,6 +260,7 @@ func (p *fakeOVHProject) PostWithContext(_ context.Context, path string, body, r
 			container.Lifecycle = typed.Lifecycle.Rules
 		}
 		p.containers[name] = container
+		p.addKey(typed.OwnerID)
 		roundTripJSON(p.t, map[string]any{"name": name, "ownerId": typed.OwnerID}, response)
 	default:
 		p.t.Fatalf("unexpected POST %s", path)
@@ -394,7 +398,6 @@ func TestBuildOVHSharedUserPolicyMirrorWriter(t *testing.T) {
 	denied := deniedEverywhere(document)
 	for _, action := range []string{
 		"s3:ListAllMyBuckets",
-		"s3:DeleteObjectVersion",
 		"s3:PutLifecycleConfiguration",
 		"s3:PutBucketVersioning",
 		"s3:PutBucketObjectLockConfiguration",
@@ -437,7 +440,7 @@ func TestBuildOVHSharedUserPolicyListOnly(t *testing.T) {
 	}
 
 	denied := deniedEverywhere(document)
-	for _, action := range []string{"s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:ListBucketVersions", "s3:ListAllMyBuckets"} {
+	for _, action := range []string{"s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucketVersions", "s3:ListAllMyBuckets"} {
 		if !slices.Contains(denied, action) {
 			t.Errorf("list-only policy doesn't deny %s everywhere: %s", action, policy)
 		}
@@ -895,6 +898,9 @@ func TestReconcileOVHSharedUsersReusesAKeylessOwnerLeftBehind(t *testing.T) {
 	}
 	if got := project.containers["alpha"].OwnerID; got != leftover {
 		t.Fatalf("alpha is owned by %d, want the keyless user %d left by an earlier run", got, leftover)
+	}
+	if keys := project.keys[leftover]; len(keys) != 0 {
+		t.Errorf("the reused owner kept the key OVHcloud made for it: %v", keys)
 	}
 }
 

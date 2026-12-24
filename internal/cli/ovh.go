@@ -160,10 +160,11 @@ type ovhStorageVersioningObject struct {
 }
 
 type ovhStorageContainer struct {
-	Name       string                      `json:"name"`
-	OwnerID    int64                       `json:"ownerId"`
-	Encryption *ovhStorageEncryptionObject `json:"encryption,omitempty"`
-	Versioning *ovhStorageVersioningObject `json:"versioning,omitempty"`
+	Name         string                      `json:"name"`
+	OwnerID      int64                       `json:"ownerId"`
+	Encryption   *ovhStorageEncryptionObject `json:"encryption,omitempty"`
+	Versioning   *ovhStorageVersioningObject `json:"versioning,omitempty"`
+	ObjectsCount int64                       `json:"objectsCount"`
 }
 
 type ovhAddContainerPolicy struct {
@@ -262,9 +263,13 @@ func validateOVHAuthGroup(label string, fields map[string]string) (bool, error) 
 }
 
 func provisionWithOVH(ctx context.Context, cfg settings, targets []provisionTarget, result provisionResult) (provisionResult, error) {
+	if err := checkOVHBucketUserPolicies(cfg, targets); err != nil {
+		return provisionResult{}, err
+	}
+
 	var client ovhAPI
 	var err error
-	if !cfg.DryRun {
+	if !cfg.DryRun || cfg.DeleteBucket {
 		client, err = newOVHAPIClient(cfg)
 		if err != nil {
 			return provisionResult{}, err
@@ -314,6 +319,17 @@ func provisionWithOVH(ctx context.Context, cfg settings, targets []provisionTarg
 
 		if err := createOVHContainer(ctx, client, cfg, target, user.ID, nil); err != nil {
 			return provisionResult{}, wrapCleanupError(err, cleanupOVHUser(ctx, client, cfg, user.ID))
+		}
+		ownerKeys, err := deleteOVHNewOwnerKeys(ctx, client, cfg, user.ID, target.Bucket)
+		if err != nil {
+			cleanupErr := errors.Join(
+				cleanupOVHContainer(ctx, client, cfg, target.Bucket),
+				cleanupOVHUser(ctx, client, cfg, user.ID),
+			)
+			return provisionResult{}, wrapCleanupError(err, cleanupErr)
+		}
+		for _, access := range ownerKeys {
+			resource.Changes = append(resource.Changes, ovhOwnerKeyDeletedChange(access))
 		}
 		resource.Created = true
 		resource.VersioningEnabled = target.EnableVersioning
@@ -406,12 +422,7 @@ func deleteOVHBuckets(ctx context.Context, cfg settings, targets []provisionTarg
 			Deleted:    true,
 		}
 
-		if cfg.DryRun {
-			result.Resources = append(result.Resources, resource)
-			continue
-		}
-
-		user, err := findOVHBucketUser(ctx, client, cfg, target.Bucket)
+		container, user, err := findOVHBucketOwner(ctx, client, cfg, target.Bucket)
 		if err != nil {
 			var notFound bucketNotFoundError
 			if errors.As(err, &notFound) {
@@ -419,6 +430,23 @@ func deleteOVHBuckets(ctx context.Context, cfg settings, targets []provisionTarg
 			}
 			return provisionResult{}, fmt.Errorf("failed to find OVH user for bucket %q before delete: %w", target.Bucket, err)
 		}
+		resource.VersioningEnabled = container.Versioning != nil && strings.EqualFold(strings.TrimSpace(container.Versioning.Status), ovhVersioningStatusEnabled)
+		resource.EncryptionEnabled = container.Encryption != nil && container.Encryption.SSEAlgorithm == ovhStorageEncryptionAlgorithmAES256
+		resource.OwnerUserID = strconv.FormatInt(user.ID, 10)
+
+		if cfg.DryRun {
+			existing, err := listOVHS3Credentials(ctx, client, cfg, user.ID, target.Bucket)
+			if err != nil {
+				return provisionResult{}, err
+			}
+			objects := container.ObjectsCount
+			keys := len(existing)
+			resource.ObjectsToDelete = &objects
+			resource.CredentialsToDelete = &keys
+			result.Resources = append(result.Resources, resource)
+			continue
+		}
+
 		user, err = waitForOVHUserReady(ctx, client, cfg, user)
 		if err != nil {
 			return provisionResult{}, fmt.Errorf("failed waiting for OVH user %d for bucket %q before delete: %w", user.ID, target.Bucket, err)
@@ -828,43 +856,48 @@ func isOVHContainerNotFoundError(err error) bool {
 }
 
 func findOVHBucketUser(ctx context.Context, client ovhAPI, cfg settings, bucket string) (ovhUserDetail, error) {
+	_, user, err := findOVHBucketOwner(ctx, client, cfg, bucket)
+	return user, err
+}
+
+func findOVHBucketOwner(ctx context.Context, client ovhAPI, cfg settings, bucket string) (ovhStorageContainer, ovhUserDetail, error) {
 	container, err := getOVHContainer(ctx, client, cfg, bucket)
 	if err == nil && container.OwnerID != 0 {
 		user, err := getOVHUser(ctx, client, cfg, container.OwnerID)
 		if err != nil {
-			return ovhUserDetail{}, fmt.Errorf("failed to look up OVH owner user %d for bucket %q: %w", container.OwnerID, bucket, err)
+			return ovhStorageContainer{}, ovhUserDetail{}, fmt.Errorf("failed to look up OVH owner user %d for bucket %q: %w", container.OwnerID, bucket, err)
 		}
 		if !ovhUserMatchesBucket(user, bucket) {
-			return ovhUserDetail{}, fmt.Errorf("refusing to manage OVH bucket %q because owner user %d does not look bucket-dedicated; expected user description or username to match the bucket name", bucket, container.OwnerID)
+			return ovhStorageContainer{}, ovhUserDetail{}, fmt.Errorf("refusing to manage OVH bucket %q because owner user %d does not look bucket-dedicated; expected user description or username to match the bucket name", bucket, container.OwnerID)
 		}
-		return user, nil
+		return container, user, nil
 	}
 	if err != nil {
 		annotatedErr := annotateOVHServiceNotFound(cfg, err)
 		if isOVHContainerNotFoundError(annotatedErr) {
-			return ovhUserDetail{}, bucketNotFoundError{
+			return ovhStorageContainer{}, ovhUserDetail{}, bucketNotFoundError{
 				Name:     bucket,
 				Provider: providerOVH,
 				Region:   cfg.Region,
 				Cause:    annotatedErr,
 			}
 		}
-		return ovhUserDetail{}, fmt.Errorf("failed to look up OVH container %q: %w", bucket, annotatedErr)
+		return ovhStorageContainer{}, ovhUserDetail{}, fmt.Errorf("failed to look up OVH container %q: %w", bucket, annotatedErr)
 	}
 
 	users, err := listOVHUsers(ctx, client, cfg)
 	if err != nil {
-		return ovhUserDetail{}, err
+		return ovhStorageContainer{}, ovhUserDetail{}, err
 	}
 
 	matches := matchingOVHBucketUsers(users, bucket)
 	if len(matches) == 0 {
-		return ovhUserDetail{}, fmt.Errorf("no OVH Public Cloud user was found for bucket %q; expected the container owner or a user description matching the bucket name", bucket)
+		return ovhStorageContainer{}, ovhUserDetail{}, fmt.Errorf("no OVH Public Cloud user was found for bucket %q; expected the container owner or a user description matching the bucket name", bucket)
 	}
 	if len(matches) > 1 {
-		return ovhUserDetail{}, fmt.Errorf("multiple OVH Public Cloud users match bucket %q; delete duplicate stale users or rotate credentials manually", bucket)
+		return ovhStorageContainer{}, ovhUserDetail{}, fmt.Errorf("multiple OVH Public Cloud users match bucket %q; delete duplicate stale users or rotate credentials manually", bucket)
 	}
-	return matches[0], nil
+	return container, matches[0], nil
 }
 
 func getOVHUser(ctx context.Context, client ovhAPI, cfg settings, userID int64) (ovhUserDetail, error) {
@@ -1176,6 +1209,30 @@ func cleanupOVHS3Credentials(ctx context.Context, client ovhAPI, cfg settings, u
 		return fmt.Errorf("delete OVH S3 credentials for user %d: %w", userID, err)
 	}
 	return nil
+}
+
+// OVHcloud gives a new bucket's owner an access key of its own when it creates the bucket. This is
+// only called for an owner s3ctl has just created, or checked has no keys, so every key is that one.
+func deleteOVHNewOwnerKeys(ctx context.Context, client ovhAPI, cfg settings, ownerID int64, bucket string) ([]string, error) {
+	credentials, err := listOVHS3Credentials(ctx, client, cfg, ownerID, bucket)
+	if err != nil {
+		return nil, err
+	}
+	deleted := make([]string, 0, len(credentials))
+	for _, credential := range credentials {
+		if credential.Access == "" {
+			continue
+		}
+		if err := cleanupOVHS3Credentials(ctx, client, cfg, ownerID, credential.Access); err != nil {
+			return deleted, fmt.Errorf("failed to delete access key %s, which OVHcloud made for owner user %d of new bucket %q: %w", credential.Access, ownerID, bucket, err)
+		}
+		deleted = append(deleted, credential.Access)
+	}
+	return deleted, nil
+}
+
+func ovhOwnerKeyDeletedChange(access string) string {
+	return fmt.Sprintf("delete access key %s, which OVHcloud made for the owner", access)
 }
 
 func cleanupOVHUser(ctx context.Context, client ovhAPI, cfg settings, userID int64) error {

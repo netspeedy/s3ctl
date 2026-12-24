@@ -225,6 +225,8 @@ type resourceResult struct {
 	Created             bool                    `json:"created"`
 	Deleted             bool                    `json:"deleted,omitempty"`
 	ObjectsDeleted      int                     `json:"objects_deleted,omitempty"`
+	ObjectsToDelete     *int64                  `json:"objects_to_delete,omitempty"`
+	CredentialsToDelete *int                    `json:"credentials_to_delete,omitempty"`
 	VersioningEnabled   bool                    `json:"versioning_enabled"`
 	EncryptionEnabled   bool                    `json:"encryption_enabled"`
 	BucketPolicyApplied bool                    `json:"bucket_policy_applied,omitempty"`
