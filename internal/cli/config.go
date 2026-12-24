@@ -103,6 +103,10 @@ func parseFlags(args []string) (parseResult, error) {
 			OVHRepairPolicies:        changedBool(fs, "ovh-repair-policies", flags.OVHRepairPolicies),
 			OVHTags:                  ovhTags,
 			OVHSharedUsers:           ovhSharedUsers,
+			OVHObjectLock:            changedBool(fs, "ovh-object-lock", flags.OVHObjectLock),
+			OVHDefaultRetention:      changedString(fs, "ovh-default-retention", flags.OVHDefaultRetention),
+			OVHDefaultRetentionDays:  changedInt(fs, "ovh-default-retention-days", flags.OVHDefaultRetentionDays),
+			OVHConfirmCompliance:     changedBool(fs, "ovh-confirm-compliance", flags.OVHConfirmCompliance),
 			NoncurrentVersionDays:    changedInt(fs, "noncurrent-version-expiration-days", flags.NoncurrentVersionDays),
 			AbortMultipartDays:       changedInt(fs, "abort-incomplete-multipart-days", flags.AbortMultipartDays),
 			DeleteBucket:             changedBool(fs, "delete", flags.DeleteBucket),
@@ -194,6 +198,7 @@ func loadConfig(path string) (source, error) {
 		OVHRepairPolicies:        boolPtrIfSet(data, "ovh_repair_policies", cfg.OVHRepairPolicies),
 		OVHTags:                  stringMapPtrIfField(data, "ovh_tags", cfg.OVHTags),
 		OVHSharedUsers:           stringMapPtrIfField(data, "ovh_shared_users", cfg.OVHSharedUsers),
+		OVHObjectLock:            boolPtrIfSet(data, "ovh_object_lock", cfg.OVHObjectLock),
 		NoncurrentVersionDays:    intPtrIfField(data, "noncurrent_version_expiration_days", cfg.NoncurrentVersionDays),
 		AbortMultipartDays:       intPtrIfField(data, "abort_incomplete_multipart_days", cfg.AbortMultipartDays),
 		DeleteBucket:             deleteBucket,
@@ -332,6 +337,18 @@ func mergeSources(sources ...source) settings {
 		if src.OVHSharedUsers != nil {
 			cfg.OVHSharedUsers = cloneStringMap(*src.OVHSharedUsers)
 		}
+		if src.OVHObjectLock != nil {
+			cfg.OVHObjectLock = *src.OVHObjectLock
+		}
+		if src.OVHDefaultRetention != nil {
+			cfg.OVHDefaultRetention = strings.ToLower(strings.TrimSpace(*src.OVHDefaultRetention))
+		}
+		if src.OVHDefaultRetentionDays != nil {
+			cfg.OVHDefaultRetentionDays = *src.OVHDefaultRetentionDays
+		}
+		if src.OVHConfirmCompliance != nil {
+			cfg.OVHConfirmCompliance = *src.OVHConfirmCompliance
+		}
 		if src.NoncurrentVersionDays != nil {
 			cfg.NoncurrentVersionDays = *src.NoncurrentVersionDays
 			cfg.NoncurrentVersionDaysSet = true
@@ -390,6 +407,9 @@ func validateSettings(cfg settings) error {
 		return err
 	}
 	if err := validateOVHSharedUserSettings(cfg, provider); err != nil {
+		return err
+	}
+	if err := validateOVHObjectLockSettings(cfg, provider); err != nil {
 		return err
 	}
 	if cfg.DeleteBucket && cfg.OVHRotateCredentials {

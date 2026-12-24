@@ -55,6 +55,7 @@ regions such as `uk` and normalises them for the API calls.
 | `ovh_tags` | Tags for new containers, such as `{"environment": "prod", "owner": "platform"}`. On the command line, repeat `--ovh-tag environment=prod`. |
 | `ovh_rotate_credentials` | Rotates an existing bucket's key instead of creating a container. See [Credential rotation](/s3ctl/ovhcloud/credential-rotation/). |
 | `ovh_repair_policies` | Reapplies an existing bucket's profile and policy without new keys. See [Policy repair](/s3ctl/ovhcloud/policy-repair/). |
+| `ovh_object_lock` | `true` creates new containers with Object Lock on and no default retention. See [Object Lock](/s3ctl/ovhcloud/object-lock/). |
 | `ovh_shared_users` | Users that every bucket in the run is added to, such as `{"offsite-mirror": "mirror-writer"}`. See [Shared users](/s3ctl/ovhcloud/shared-users/). |
 | `noncurrent_version_expiration_days`, `abort_incomplete_multipart_days` | The lifecycle rules shared-user buckets get. Default to 30 and 1. |
 

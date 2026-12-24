@@ -312,6 +312,13 @@
   allowed `s3:DeleteObject` can delete versions whatever the policy denies, so
   don't add a deny for it. `TestEveryOVHUserPolicyUsesOnlyActionsOVHAccepts`
   fails when a policy gains an action OVHcloud refuses.
+- OVHcloud only turns Object Lock on when it creates a bucket (an update that
+  tries answers 409), and an update whose `objectLock` leaves out `rule`
+  removes the default retention. `--ovh-default-retention` and its days and
+  `--ovh-confirm-compliance` deliberately have no config keys, and a real
+  compliance run needs the confirmation in validation and again in
+  `setOVHDefaultRetention`; `ovh_object_lock_test.go` holds both, the refusal
+  of a bucket without Object Lock and the exact update bodies.
 - `internal/cli/main_test.go` replaces the real OVHcloud and S3 clients for
   every test, so no test can reach the account a developer's default config
   points at. A test that needs a client installs a fake, as

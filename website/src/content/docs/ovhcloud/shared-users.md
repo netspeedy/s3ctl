@@ -22,7 +22,9 @@ project. `--dry-run --output json` prints the exact policy each user would get, 
 On OVHcloud a key that may delete objects may also delete their versions: its user policies have
 no separate permission for that. So versioning keeps whatever the mirror deletes, including what it
 deletes after a source bucket is emptied by mistake, for as long as noncurrent versions are kept.
-It doesn't protect against a leaked `mirror-writer` key.
+It doesn't protect against a leaked `mirror-writer` key. To create the buckets with
+[Object Lock](/s3ctl/ovhcloud/object-lock/) on, ready for a retention you enforce later, add
+`"ovh_object_lock": true` to the config.
 
 ## Set the users up
 

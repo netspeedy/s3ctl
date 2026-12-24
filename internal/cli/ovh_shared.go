@@ -328,6 +328,12 @@ func planOVHSharedBucket(ctx context.Context, client ovhAPI, cfg settings, targe
 	plan.owner = &owner
 	plan.resource.OwnerUserID = strconv.FormatInt(owner.ID, 10)
 	plan.resource.EncryptionEnabled = container.Encryption != nil && container.Encryption.SSEAlgorithm == ovhStorageEncryptionAlgorithmAES256
+	if ovhObjectLockOn(container.ObjectLock) {
+		plan.resource.ObjectLockEnabled = true
+		plan.resource.DefaultRetention = ovhRetentionResult(container.ObjectLock.Rule)
+	} else if cfg.OVHObjectLock {
+		plan.resource.Warnings = append(plan.resource.Warnings, fmt.Sprintf("bucket %s has no Object Lock, which OVHcloud only turns on when it creates a bucket, so it stays without it", target.Bucket))
+	}
 
 	plan.enableVersioning = container.Versioning == nil || !strings.EqualFold(strings.TrimSpace(container.Versioning.Status), ovhVersioningStatusEnabled)
 	if plan.enableVersioning {
@@ -364,14 +370,19 @@ func planNewOVHSharedBucket(ctx context.Context, client ovhAPI, cfg settings, pl
 	plan.rules = rules
 	plan.resource.Created = true
 	plan.resource.EncryptionEnabled = cfg.OVHEncryptData
+	plan.resource.ObjectLockEnabled = cfg.OVHObjectLock
+	creation := "create the bucket with versioning on"
+	if cfg.OVHObjectLock {
+		creation = "create the bucket with versioning and Object Lock on, and no default retention"
+	}
 	if owner != nil {
 		plan.resource.OwnerUserID = strconv.FormatInt(owner.ID, 10)
-		plan.resource.Changes = append(plan.resource.Changes, fmt.Sprintf("create the bucket with versioning on, owned by existing user %d", owner.ID))
+		plan.resource.Changes = append(plan.resource.Changes, fmt.Sprintf("%s, owned by existing user %d", creation, owner.ID))
 	} else {
 		plan.resource.OwnerUserID = generatedOnApply
 		plan.resource.Changes = append(plan.resource.Changes,
 			fmt.Sprintf("create user %s to own the bucket, with no access key", bucket),
-			"create the bucket with versioning on",
+			creation,
 		)
 	}
 	plan.resource.Changes = append(plan.resource.Changes, lifecycleChanges...)

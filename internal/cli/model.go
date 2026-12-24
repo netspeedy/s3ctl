@@ -16,6 +16,7 @@ const (
 	operationProvision              = "provision"
 	operationDelete                 = "delete"
 	operationRepair                 = "repair"
+	operationRetention              = "retention"
 	defaultProvider                 = providerS3
 	defaultRegion                   = "us-east-1"
 	defaultIAMUserPrefix            = ""
@@ -71,6 +72,10 @@ type settings struct {
 	OVHRepairPolicies        bool              `json:"ovh_repair_policies"`
 	OVHTags                  map[string]string `json:"ovh_tags"`
 	OVHSharedUsers           map[string]string `json:"ovh_shared_users"`
+	OVHObjectLock            bool              `json:"ovh_object_lock"`
+	OVHDefaultRetention      string            `json:"-"`
+	OVHDefaultRetentionDays  int               `json:"-"`
+	OVHConfirmCompliance     bool              `json:"-"`
 	NoncurrentVersionDays    int               `json:"noncurrent_version_expiration_days"`
 	NoncurrentVersionDaysSet bool              `json:"-"`
 	AbortMultipartDays       int               `json:"abort_incomplete_multipart_days"`
@@ -119,6 +124,10 @@ type source struct {
 	OVHRepairPolicies        *bool
 	OVHTags                  *map[string]string
 	OVHSharedUsers           *map[string]string
+	OVHObjectLock            *bool
+	OVHDefaultRetention      *string
+	OVHDefaultRetentionDays  *int
+	OVHConfirmCompliance     *bool
 	NoncurrentVersionDays    *int
 	AbortMultipartDays       *int
 	DeleteBucket             *bool
@@ -165,6 +174,10 @@ type cliFlags struct {
 	OVHRepairPolicies        bool
 	OVHTags                  []string
 	OVHSharedUsers           []string
+	OVHObjectLock            bool
+	OVHDefaultRetention      string
+	OVHDefaultRetentionDays  int
+	OVHConfirmCompliance     bool
 	NoncurrentVersionDays    int
 	AbortMultipartDays       int
 	DeleteBucket             bool
@@ -229,6 +242,8 @@ type resourceResult struct {
 	CredentialsToDelete *int                    `json:"credentials_to_delete,omitempty"`
 	VersioningEnabled   bool                    `json:"versioning_enabled"`
 	EncryptionEnabled   bool                    `json:"encryption_enabled"`
+	ObjectLockEnabled   bool                    `json:"object_lock_enabled,omitempty"`
+	DefaultRetention    *defaultRetentionResult `json:"default_retention,omitempty"`
 	BucketPolicyApplied bool                    `json:"bucket_policy_applied,omitempty"`
 	BucketPolicySource  string                  `json:"bucket_policy_source,omitempty"`
 	CredentialsRotated  bool                    `json:"credentials_rotated,omitempty"`
@@ -239,6 +254,12 @@ type resourceResult struct {
 	Lifecycle           *lifecycleResult        `json:"lifecycle,omitempty"`
 	Changes             []string                `json:"changes,omitempty"`
 	Warnings            []string                `json:"warnings,omitempty"`
+}
+
+type defaultRetentionResult struct {
+	Mode   string `json:"mode"`
+	Days   int    `json:"days,omitempty"`
+	Period string `json:"period,omitempty"`
 }
 
 type lifecycleResult struct {

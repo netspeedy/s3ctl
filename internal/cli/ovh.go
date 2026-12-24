@@ -143,12 +143,13 @@ type ovhS3CredentialsWithSecret struct {
 }
 
 type ovhStorageContainerCreation struct {
-	Name       string                      `json:"name"`
-	OwnerID    int64                       `json:"ownerId,omitempty"`
-	Encryption *ovhStorageEncryptionObject `json:"encryption,omitempty"`
-	Tags       map[string]string           `json:"tags,omitempty"`
-	Versioning *ovhStorageVersioningObject `json:"versioning,omitempty"`
-	Lifecycle  *ovhLifecycleConfiguration  `json:"lifecycle,omitempty"`
+	Name       string                       `json:"name"`
+	OwnerID    int64                        `json:"ownerId,omitempty"`
+	Encryption *ovhStorageEncryptionObject  `json:"encryption,omitempty"`
+	Tags       map[string]string            `json:"tags,omitempty"`
+	Versioning *ovhStorageVersioningObject  `json:"versioning,omitempty"`
+	Lifecycle  *ovhLifecycleConfiguration   `json:"lifecycle,omitempty"`
+	ObjectLock *ovhStorageLockConfiguration `json:"objectLock,omitempty"`
 }
 
 type ovhStorageEncryptionObject struct {
@@ -160,11 +161,12 @@ type ovhStorageVersioningObject struct {
 }
 
 type ovhStorageContainer struct {
-	Name         string                      `json:"name"`
-	OwnerID      int64                       `json:"ownerId"`
-	Encryption   *ovhStorageEncryptionObject `json:"encryption,omitempty"`
-	Versioning   *ovhStorageVersioningObject `json:"versioning,omitempty"`
-	ObjectsCount int64                       `json:"objectsCount"`
+	Name         string                       `json:"name"`
+	OwnerID      int64                        `json:"ownerId"`
+	Encryption   *ovhStorageEncryptionObject  `json:"encryption,omitempty"`
+	Versioning   *ovhStorageVersioningObject  `json:"versioning,omitempty"`
+	ObjectLock   *ovhStorageLockConfiguration `json:"objectLock,omitempty"`
+	ObjectsCount int64                        `json:"objectsCount"`
 }
 
 type ovhAddContainerPolicy struct {
@@ -263,8 +265,18 @@ func validateOVHAuthGroup(label string, fields map[string]string) (bool, error) 
 }
 
 func provisionWithOVH(ctx context.Context, cfg settings, targets []provisionTarget, result provisionResult) (provisionResult, error) {
+	if cfg.OVHDefaultRetention != "" {
+		return setOVHDefaultRetention(ctx, cfg, targets, result)
+	}
 	if err := checkOVHBucketUserPolicies(cfg, targets); err != nil {
 		return provisionResult{}, err
+	}
+	if cfg.OVHObjectLock {
+		for _, target := range targets {
+			if !target.EnableVersioning {
+				return provisionResult{}, fmt.Errorf("bucket %q needs versioning for Object Lock; add --enable-versioning", target.Bucket)
+			}
+		}
 	}
 
 	var client ovhAPI
@@ -298,6 +310,7 @@ func provisionWithOVH(ctx context.Context, cfg settings, targets []provisionTarg
 			resource.Created = true
 			resource.VersioningEnabled = target.EnableVersioning
 			resource.EncryptionEnabled = cfg.OVHEncryptData
+			resource.ObjectLockEnabled = cfg.OVHObjectLock
 			resource.AccessPolicyApplied = true
 			resource.ScopedCredentials = &scopedCredentialResult{
 				Provider:        providerOVH,
@@ -334,6 +347,7 @@ func provisionWithOVH(ctx context.Context, cfg settings, targets []provisionTarg
 		resource.Created = true
 		resource.VersioningEnabled = target.EnableVersioning
 		resource.EncryptionEnabled = cfg.OVHEncryptData
+		resource.ObjectLockEnabled = cfg.OVHObjectLock
 
 		if err := attachOVHContainerPolicy(ctx, client, cfg, target.Bucket, userID); err != nil {
 			cleanupErr := errors.Join(
@@ -1011,6 +1025,9 @@ func createOVHContainer(ctx context.Context, client ovhAPI, cfg settings, target
 	}
 	if target.EnableVersioning {
 		body.Versioning = &ovhStorageVersioningObject{Status: "enabled"}
+	}
+	if cfg.OVHObjectLock {
+		body.ObjectLock = &ovhStorageLockConfiguration{Status: ovhObjectLockStatusEnabled}
 	}
 	if cfg.OVHEncryptDataSet {
 		body.Encryption = &ovhStorageEncryptionObject{SSEAlgorithm: ovhStorageEncryptionPlaintext}
