@@ -77,6 +77,7 @@ OVHcloud options:
       --ovh-application-secret SECRET
       --ovh-consumer-key KEY
       --ovh-encrypt-data
+      --ovh-object-lock
       --ovh-rotate-credentials
       --ovh-repair-policies
       --ovh-tag KEY=VALUE
@@ -85,6 +86,11 @@ OVHcloud shared users:
       --ovh-shared-user NAME=ROLE
       --noncurrent-version-expiration-days DAYS
       --abort-incomplete-multipart-days DAYS
+
+OVHcloud default retention:
+      --ovh-default-retention MODE
+      --ovh-default-retention-days DAYS
+      --ovh-confirm-compliance
 
 Delete options:
       --delete                 Delete buckets instead of creating them.
@@ -216,12 +222,16 @@ OVH bucket options:
       --ovh-service-name PROJECT_ID
       --ovh-storage-policy-role ROLE
       --ovh-encrypt-data
+      --ovh-object-lock
       --ovh-rotate-credentials
       --ovh-repair-policies
       --ovh-tag KEY=VALUE
       --ovh-shared-user NAME=ROLE
       --noncurrent-version-expiration-days DAYS
       --abort-incomplete-multipart-days DAYS
+      --ovh-default-retention MODE
+      --ovh-default-retention-days DAYS
+      --ovh-confirm-compliance
 
 Delete options:
       --delete                 Delete buckets instead of creating them.
@@ -255,6 +265,8 @@ func shouldShowBucketHelp(args []string) bool {
 		{name: "ovh-repair-policies"},
 		{name: "ovh-tag"},
 		{name: "ovh-shared-user"},
+		{name: "ovh-object-lock"},
+		{name: "ovh-default-retention"},
 	} {
 		if argHasFlag(args, flag.name, flag.shorthand) {
 			return true

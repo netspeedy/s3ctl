@@ -131,6 +131,8 @@ func operationFromSettings(cfg settings) string {
 		return operationDelete
 	case cfg.OVHRepairPolicies:
 		return operationRepair
+	case cfg.OVHDefaultRetention != "":
+		return operationRetention
 	default:
 		return operationProvision
 	}

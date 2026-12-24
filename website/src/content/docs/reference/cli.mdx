@@ -55,6 +55,7 @@ export const ovh = [
   { flag: "--ovh-user-role", arg: "ROLE", default: "objectstore_operator", description: "Public Cloud user role for created object storage users." },
   { flag: "--ovh-storage-policy-role", arg: "ROLE", default: "readWrite", description: "Access policy role: `admin`, `deny`, `readOnly`, `readWrite` or `replication`." },
   { flag: "--ovh-encrypt-data", description: "Enable server-side encryption with OVH-managed keys." },
+  { flag: "--ovh-object-lock", description: "Create new buckets with Object Lock on and no default retention. Without `--ovh-shared-user`, needs `--enable-versioning`." },
   { flag: "--ovh-tag", arg: "KEY=VALUE", repeatable: true, description: "Tag to apply to OVHcloud containers. In the config, an `ovh_tags` object." },
   { flag: "--ovh-rotate-credentials", description: "Rotate each existing bucket's S3 credentials instead of creating containers." },
   { flag: "--ovh-repair-policies", description: "Reapply scoped S3 and container policies to existing bucket users without rotating credentials." },
@@ -64,6 +65,12 @@ export const ovhShared = [
   { flag: "--ovh-shared-user", arg: "NAME=ROLE", repeatable: true, description: "A user every bucket in the run is added to, with role `mirror-writer` or `list-only`. In the config, an `ovh_shared_users` object." },
   { flag: "--noncurrent-version-expiration-days", arg: "DAYS", default: "30", description: "Days a noncurrent object version is kept before it expires." },
   { flag: "--abort-incomplete-multipart-days", arg: "DAYS", default: "1", description: "Days before an unfinished multipart upload is aborted and its parts removed." },
+];
+
+export const ovhRetention = [
+  { flag: "--ovh-default-retention", arg: "MODE", description: "`governance` or `compliance` to set each bucket's default retention, or `none` to remove it. Flag only." },
+  { flag: "--ovh-default-retention-days", arg: "DAYS", description: "How long the default retention locks each new object version. Flag only." },
+  { flag: "--ovh-confirm-compliance", description: "Confirm a `compliance` default retention on a real run; a dry run doesn't need it. Flag only." },
 ];
 
 export const lifecycle = [
@@ -132,9 +139,17 @@ project to show what would change. See [Shared users](/s3ctl/ovhcloud/shared-use
 
 <FlagTable flags={ovhShared} />
 
+## OVHcloud default retention
+
+Sets or removes the default retention of existing buckets that have Object Lock. These flags have no
+config keys, so a config file can't set a retention. See
+[Object Lock](/s3ctl/ovhcloud/object-lock/).
+
+<FlagTable flags={ovhRetention} />
+
 ## Lifecycle and output
 
-`--delete`, `--ovh-rotate-credentials`, `--ovh-repair-policies` and `--ovh-shared-user` are separate
-modes; use one at a time.
+`--delete`, `--ovh-rotate-credentials`, `--ovh-repair-policies`, `--ovh-shared-user` and
+`--ovh-default-retention` are separate modes; use one at a time.
 
 <FlagTable flags={lifecycle} />

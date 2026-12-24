@@ -66,6 +66,8 @@ func renderText(result provisionResult) string {
 		title = "S3 Delete Result"
 	case operationRepair:
 		title = "S3 Policy Repair Result"
+	case operationRetention:
+		title = "S3 Default Retention Result"
 	}
 	lines := []string{
 		title,
@@ -163,6 +165,9 @@ func renderText(result provisionResult) string {
 			fmt.Sprintf("%s: %s", encryptionLabel, yesNo(resource.EncryptionEnabled)),
 			fmt.Sprintf("%s: %s", bucketPolicyLabel, yesNo(resource.BucketPolicyApplied)),
 		)
+		if resource.ObjectLockEnabled {
+			lines = append(lines, "Object Lock: on, with no default retention")
+		}
 
 		if resource.BucketPolicySource != "" {
 			lines = append(lines, fmt.Sprintf("Bucket policy source: %s", resource.BucketPolicySource))
@@ -237,6 +242,12 @@ func renderSharedUserText(result provisionResult) []string {
 		)
 		if resource.OwnerUserID != "" {
 			lines = append(lines, fmt.Sprintf("Owner user ID: %s", resource.OwnerUserID))
+		}
+		if resource.ObjectLockEnabled {
+			lines = append(lines,
+				"Object Lock: on",
+				fmt.Sprintf("Default retention: %s", describeRetention(resource.DefaultRetention)),
+			)
 		}
 		if resource.Lifecycle != nil {
 			lines = append(lines,
