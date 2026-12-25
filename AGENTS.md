@@ -1,7 +1,5 @@
 # Repository Guidelines
 
-@/Users/soakes/.codex/RTK.md
-
 ## Project Structure & Ownership
 
 - Keep the executable entrypoint in `cmd/s3ctl/`.
