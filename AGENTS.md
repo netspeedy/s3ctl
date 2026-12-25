@@ -244,7 +244,8 @@
   and checks that each signature verifies on its own, so machines that only
   trust the old key keep updating. After that date, merge the
   `ci/drop-old-apt-key` branch's pull request and delete the
-  `APT_GPG_PRIVATE_KEY` and `APT_GPG_KEY_ID` repository secrets.
+  `APT_GPG_PRIVATE_KEY` repository secret. `APT_GPG_KEY_ID`, which nothing
+  read, was deleted on 25 December 2026.
 - Dependabot checks daily. Go modules are titled `deps:` and Dockerfile images
   `container:`, so they cut a release and reach stable without anyone promoting
   them; the site's npm updates are `chore:`, so a site bump never ships a new
