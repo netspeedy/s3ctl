@@ -1,18 +1,19 @@
 ---
 title: Shared users
-description: Give one OVHcloud user access to many buckets, for a backup mirror or a check that lists them, with versioning and lifecycle rules on every bucket.
+description: Give one OVHcloud user access to many buckets, for a backup mirror, a restore or a check that lists them, with versioning and lifecycle rules on every bucket.
 ---
 
 By default each bucket gets a user and key of its own. Some jobs need one key that reaches many
-buckets instead: a mirror that copies a whole set of backups into OVHcloud, or a morning check that
-lists them to see that last night's backups arrived. `--ovh-shared-user` makes those users, and
-every run adds its buckets to their policies.
+buckets instead: a mirror that copies a whole set of backups into OVHcloud, a morning check that
+lists them to see that last night's backups arrived, or a restore that reads them back.
+`--ovh-shared-user` makes those users, and every run adds its buckets to their policies.
 
-A shared user has one of two roles:
+A shared user has one of three roles:
 
 | Role | What it can do in its buckets |
 | --- | --- |
 | `mirror-writer` | List, read, write and delete objects, and abort and list multipart uploads. A delete leaves the old version behind, but the key can also delete a version by naming it. |
+| `read-only` | List and read objects and find the bucket's location, which is all a restore needs. It can't write, delete or list old versions. |
 | `list-only` | List objects and find the bucket's location. It can't read or write anything. |
 
 Everything else is denied explicitly, on every bucket: changing versioning, lifecycle rules,
@@ -181,7 +182,7 @@ it has changed nothing.
 s3ctl stops, without changing anything, when:
 
 - an existing bucket's owner isn't a user dedicated to that bucket, or is one of the shared users;
-- a shared user's current policy wasn't written by s3ctl, or was written for the other role;
+- a shared user's current policy wasn't written by s3ctl, or was written for another role;
 - more than one user has the shared user's name as its description;
 - a bucket to create doesn't exist but a user named after it still has an access key, which would
   otherwise own the new bucket;

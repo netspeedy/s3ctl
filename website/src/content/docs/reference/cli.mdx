@@ -62,7 +62,7 @@ export const ovh = [
 ];
 
 export const ovhShared = [
-  { flag: "--ovh-shared-user", arg: "NAME=ROLE", repeatable: true, description: "A user every bucket in the run is added to, with role `mirror-writer` or `list-only`. In the config, an `ovh_shared_users` object." },
+  { flag: "--ovh-shared-user", arg: "NAME=ROLE", repeatable: true, description: "A user every bucket in the run is added to, with role `mirror-writer`, `read-only` or `list-only`. In the config, an `ovh_shared_users` object." },
   { flag: "--noncurrent-version-expiration-days", arg: "DAYS", default: "30", description: "Days a noncurrent object version is kept before it expires." },
   { flag: "--abort-incomplete-multipart-days", arg: "DAYS", default: "1", description: "Days before an unfinished multipart upload is aborted and its parts removed." },
 ];

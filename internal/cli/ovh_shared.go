@@ -15,6 +15,7 @@ import (
 const (
 	ovhSharedRoleMirrorWriter = "mirror-writer"
 	ovhSharedRoleListOnly     = "list-only"
+	ovhSharedRoleReadOnly     = "read-only"
 
 	ovhLifecycleRuleNoncurrentVersions = "s3ctl-expire-noncurrent-versions"
 	ovhLifecycleRuleIncompleteUploads  = "s3ctl-abort-incomplete-multipart-uploads"
@@ -25,11 +26,13 @@ const (
 var ovhSharedUserRoles = map[string]string{
 	ovhSharedRoleMirrorWriter: "List, read, write and delete objects and run multipart uploads in every named bucket, but not change bucket settings; on OVHcloud a key that may delete objects may also delete their versions",
 	ovhSharedRoleListOnly:     "List the objects in every named bucket and nothing else",
+	ovhSharedRoleReadOnly:     "List and read the objects in every named bucket, as a restore needs, and nothing else",
 }
 
 var ovhSharedUserAllowSids = map[string]string{
 	ovhSharedRoleMirrorWriter: "AllowMirrorWriter",
 	ovhSharedRoleListOnly:     "AllowListOnly",
+	ovhSharedRoleReadOnly:     "AllowReadOnly",
 }
 
 var ovhMirrorWriterActions = []string{
@@ -45,6 +48,12 @@ var ovhMirrorWriterActions = []string{
 
 var ovhListOnlyActions = []string{
 	"s3:GetBucketLocation",
+	"s3:ListBucket",
+}
+
+var ovhReadOnlyActions = []string{
+	"s3:GetBucketLocation",
+	"s3:GetObject",
 	"s3:ListBucket",
 }
 
@@ -155,7 +164,7 @@ func validateOVHSharedUserSettings(cfg settings, provider string) error {
 		}
 		role := cfg.OVHSharedUsers[name]
 		if _, ok := ovhSharedUserRoles[normalizeOVHSharedUserRole(role)]; !ok {
-			return fmt.Errorf("OVH shared user %q has role %q; use mirror-writer or list-only", name, role)
+			return fmt.Errorf("OVH shared user %q has role %q; use mirror-writer, read-only or list-only", name, role)
 		}
 	}
 	if cfg.NoncurrentVersionDays < 1 {
@@ -653,6 +662,9 @@ func buildOVHSharedUserPolicy(role string, buckets []string) (string, error) {
 	switch role {
 	case ovhSharedRoleMirrorWriter:
 		allowed = ovhMirrorWriterActions
+		resources = ovhBucketARNs(buckets)
+	case ovhSharedRoleReadOnly:
+		allowed = ovhReadOnlyActions
 		resources = ovhBucketARNs(buckets)
 	case ovhSharedRoleListOnly:
 		allowed = ovhListOnlyActions

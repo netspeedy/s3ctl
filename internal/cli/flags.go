@@ -46,7 +46,7 @@ func newFlagSet(flags *cliFlags) *pflag.FlagSet {
 	fs.BoolVar(&flags.OVHRotateCredentials, "ovh-rotate-credentials", false, "Rotate existing OVHcloud S3 credentials for each bucket instead of creating containers")
 	fs.BoolVar(&flags.OVHRepairPolicies, "ovh-repair-policies", false, "Apply scoped OVHcloud S3 and container policies to existing bucket users without rotating credentials")
 	fs.StringArrayVar(&flags.OVHTags, "ovh-tag", nil, "Tag to apply to OVHcloud containers as key=value; may be specified more than once")
-	fs.StringArrayVar(&flags.OVHSharedUsers, "ovh-shared-user", nil, "OVHcloud user shared by every bucket in the run, as name=role (mirror-writer or list-only); may be specified more than once")
+	fs.StringArrayVar(&flags.OVHSharedUsers, "ovh-shared-user", nil, "OVHcloud user shared by every bucket in the run, as name=role (mirror-writer, read-only or list-only); may be specified more than once")
 	fs.BoolVar(&flags.OVHObjectLock, "ovh-object-lock", false, "Create new OVHcloud buckets with Object Lock on and no default retention")
 	fs.StringVar(&flags.OVHDefaultRetention, "ovh-default-retention", "", "Set each existing OVHcloud bucket's default retention: governance, compliance, or none to remove it")
 	fs.IntVar(&flags.OVHDefaultRetentionDays, "ovh-default-retention-days", 0, "Days of default retention, with --ovh-default-retention governance or compliance")
