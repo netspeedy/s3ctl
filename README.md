@@ -172,7 +172,7 @@ lists every flag, template and CSV field.
 | `--delete` | Delete buckets instead of creating them (`--force` for non-empty) |
 | `--ovh-rotate-credentials` | Rotate OVHcloud S3 keypairs (OVHcloud only) |
 | `--ovh-repair-policies` | Re-apply scoped OVHcloud user policies (OVHcloud only) |
-| `--ovh-shared-user NAME=ROLE` | Add every bucket to a shared `mirror-writer` or `list-only` user (OVHcloud only) |
+| `--ovh-shared-user NAME=ROLE` | Add every bucket to a shared `mirror-writer`, `read-only` or `list-only` user (OVHcloud only) |
 | `--dry-run` | Show the planned actions without making changes |
 | `--output text\|json` | Output format; defaults to `text` |
 | `--timeout` | Overall operation timeout; defaults to `10m` |
@@ -214,8 +214,9 @@ rotation, policy repair and bucket deletion.
 When one key has to reach many buckets, such as a backup mirror's, name shared users
 instead. A `mirror-writer` can list, read, write and delete objects in its buckets but
 can't change their settings; on OVHcloud that includes deleting old versions, so
-versioning doesn't protect you from a leaked writer key. A `list-only` user can only
-list them. Every bucket in the run is versioned and gets two lifecycle rules, one that
+versioning doesn't protect you from a leaked writer key. A `read-only` user can list
+and read them, which is what a restore needs, and a `list-only` user can only list
+them. Every bucket in the run is versioned and gets two lifecycle rules, one that
 expires noncurrent versions and one that aborts unfinished multipart uploads, and each
 shared user's policy gains the run's buckets. Add `--ovh-object-lock` to create the
 buckets with Object Lock on and no default retention, so a retention can be enforced
