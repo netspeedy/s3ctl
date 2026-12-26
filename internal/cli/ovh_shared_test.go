@@ -466,6 +466,53 @@ func TestBuildOVHSharedUserPolicyListOnly(t *testing.T) {
 	}
 }
 
+func TestBuildOVHSharedUserPolicyReadOnly(t *testing.T) {
+	policy, err := buildOVHSharedUserPolicy(ovhSharedRoleReadOnly, []string{"alpha", "beta"})
+	if err != nil {
+		t.Fatalf("buildOVHSharedUserPolicy returned error: %v", err)
+	}
+	document := policyDocument(t, policy)
+
+	allows := statementsWithEffect(document, "Allow")
+	if len(allows) != 1 {
+		t.Fatalf("expected one allow statement, got %s", policy)
+	}
+	wantActions := []string{"s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket"}
+	if !reflect.DeepEqual(allows[0].Action, wantActions) {
+		t.Fatalf("read-only allows %v, want %v", allows[0].Action, wantActions)
+	}
+	wantResources := []string{"arn:aws:s3:::alpha", "arn:aws:s3:::alpha/*", "arn:aws:s3:::beta", "arn:aws:s3:::beta/*"}
+	if !reflect.DeepEqual(allows[0].Resource, wantResources) {
+		t.Fatalf("read-only reaches %v, want %v", allows[0].Resource, wantResources)
+	}
+
+	denied := deniedEverywhere(document)
+	for _, action := range []string{
+		"s3:PutObject",
+		"s3:DeleteObject",
+		"s3:AbortMultipartUpload",
+		"s3:ListBucketVersions",
+		"s3:ListAllMyBuckets",
+		"s3:PutLifecycleConfiguration",
+		"s3:PutBucketVersioning",
+		"s3:PutObjectRetention",
+		"s3:CreateBucket",
+		"s3:DeleteBucket",
+	} {
+		if !slices.Contains(denied, action) {
+			t.Errorf("read-only policy doesn't deny %s everywhere: %s", action, policy)
+		}
+	}
+
+	parsed, err := parseOVHSharedUserPolicy(policy)
+	if err != nil {
+		t.Fatalf("parseOVHSharedUserPolicy returned error: %v", err)
+	}
+	if parsed.role != ovhSharedRoleReadOnly || !reflect.DeepEqual(parsed.buckets, []string{"alpha", "beta"}) {
+		t.Fatalf("parsed role %q and buckets %v, want read-only for alpha and beta", parsed.role, parsed.buckets)
+	}
+}
+
 func TestParseOVHSharedUserPolicy(t *testing.T) {
 	policy, err := buildOVHSharedUserPolicy(ovhSharedRoleMirrorWriter, []string{"beta", "alpha"})
 	if err != nil {
@@ -952,7 +999,7 @@ func TestResolveSettingsForOVHSharedUsers(t *testing.T) {
 		want string
 	}{
 		{[]string{"--bucket", "alpha", "--ovh-shared-user", "mirror=mirror-writer"}, "require --provider ovh"},
-		{append(append([]string{}, base...), "--ovh-shared-user", "mirror=admin"), "use mirror-writer or list-only"},
+		{append(append([]string{}, base...), "--ovh-shared-user", "mirror=admin"), "use mirror-writer, read-only or list-only"},
 		{append(append([]string{}, base...), "--ovh-shared-user", "mirror"), "--ovh-shared-user must be"},
 		{append(append([]string{}, base...), "--ovh-shared-user", "mirror=mirror-writer", "--delete"), "not both"},
 		{append(append([]string{}, base...), "--ovh-shared-user", "mirror=mirror-writer", "--noncurrent-version-expiration-days", "0"), "at least 1"},
